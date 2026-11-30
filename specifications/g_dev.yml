@@ -1,0 +1,27 @@
+command: g todo $HOME/github.com/loicbourgois/gravitle/specifications/g_dev.yml
+
+
+models:
+  - openai/gpt-6.1-terra
+
+
+files:
+  # - file://./../../gravitle/specifications/g_dev.yml
+  - file://./../../gravitle/cli/src/main.rs
+  - file://./../../gravitle/specifications/g_dev.md
+  - file://./../../gravitle/docker-compose.yml
+  - file://./../../gravitle/cli/scripts/watch.sh
+  - file://./../../gravitle/cli/scripts/watch.py
+  - file://./../../gravitle/cli/scripts/dev.py
+  - file://./../../gravitle/cli/scripts/install.sh
+  - file://./../../gravitle/front/moonlighter/scripts/watch.dockerfile
+  - file://./../../gravitle/front/moonlighter/scripts/watch.sh
+  - file://./../../gravitle/front/moonlighter/scripts/build_dev.sh
+  - file://./../../gravitle/nginx/local.conf
+  - file://./../../gravitle/logs/front.log
+  - file://./../../gravitle/logs/moonlighter.log
+
+
+rules:
+  # - first, raise files missing from gravitle/specifications/g_dev.yml
+  - make sure the specs is implemented properly

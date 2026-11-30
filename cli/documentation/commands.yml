@@ -1,0 +1,21 @@
+g:
+  completions:
+    _description: Generate shell completions; defaults to zsh.
+    shells:
+      bash: Generate Bash completions.
+      zsh: Generate Zsh completions.
+      fish: Generate Fish completions.
+  dev: Start development services and CLI watching in the background.
+  format: Format CLI Rust source with cargo fmt from any directory.
+  front: Run ~/github.com/loicbourgois/gravitle/scripts/front.sh.
+  test:
+    _description: Run CLI tests from any directory; defaults to all. Stream timestamped output to the terminal and cli/logs/terminal.log, retaining the latest 100 lines.
+    all: Run both Rust and Python tests; fail if either suite fails.
+    python: Run Python unittest discovery through uv.
+    rust: Run Rust tests through cargo test.
+  todo: Generate improvement proposals from a YAML specification.
+  up: Run ~/github.com/loicbourgois/gravitle/scripts/up.sh.
+  review:
+    _description: Review files using models, files, and rules from a YAML specification.
+    specification: Required YAML path or unique filename prefix in ~/github.com/loicbourgois/gravitle/front/moonlighter/review; for example, g review 01.
+    outputs: Save the review prompt and successful responses beside the specification using the same .t.p.md and .t.r.<short model name>.md filenames as todo.
