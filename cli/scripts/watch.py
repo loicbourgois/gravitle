@@ -13,6 +13,7 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 import traceback
+import errno
 
 
 CLI_DIR = Path(__file__).resolve().parent.parent
@@ -24,6 +25,28 @@ LOCK_PATH = STATE_DIR / "watch.lock"
 CONTROL_PATH = STATE_DIR / "watch-control.lock"
 LOG_PATH = CLI_DIR / "logs" / "watch.log"
 LOG_LIMIT = 100
+EVENT_FIFO_ENV = "GRAVITLE_WATCH_EVENT_FIFO"
+
+
+def publish_event(line):
+    fifo = os.environ.get(EVENT_FIFO_ENV)
+    if not fifo:
+        return
+
+    try:
+        fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+    except OSError as error:
+        if error.errno in (errno.ENOENT, errno.ENXIO):
+            return
+        raise
+
+    try:
+        data = line.encode("utf-8", errors="replace")
+        # Keep each message within PIPE_BUF so concurrent writes remain atomic.
+        limit = os.fpathconf(fd, "PC_PIPE_BUF")
+        os.write(fd, data[: max(0, limit - 1)].rstrip(b"\n") + b"\n")
+    finally:
+        os.close(fd)
 
 
 def format_log_paths(message):
@@ -48,15 +71,18 @@ def log_message(message):
             )
     except FileNotFoundError:
         lines = deque(maxlen=LOG_LIMIT)
-
+    events = []
     for line in format_log_paths(message).splitlines():
         timestamp = datetime.now(timezone.utc).isoformat(
             timespec="seconds"
         ).replace("+00:00", "Z")
-        lines.append(f"{timestamp} {line}\n")
-
+        event = f"{timestamp} {line}\n"
+        lines.append(event)
+        events.append(event)
     with LOG_PATH.open("w", encoding="utf-8") as stream:
         stream.writelines(lines)
+    for event in events:
+        publish_event(event)
 
 
 def try_lock(stream):

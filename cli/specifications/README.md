@@ -11,8 +11,6 @@ Python should be invoqued via uv.
 ## Commands
 - format:   runs cargo fmt
 - front:    runs $HOME/github.com/loicbourgois/gravitle/scripts/front.sh
-- moon:
-    - wip:  run g todo $HOME/github.com/loicbourgois/gravitle/front/moonlighter/wip.yml
 - test:     runs the rust tests, and the python tests
     - all:      default
     - python:   discovers *_test.py in cli/scripts via uv
@@ -27,7 +25,7 @@ Python should be invoqued via uv.
     - writes <specification filename>.t.r.<short model name>.md for each successful response
 - up:       runs $HOME/github.com/loicbourgois/gravitle/scripts/up.sh
 - watch:    runs $HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh
-- wip:      runs $HOME/github.com/loicbourgois/gravitle/cli/scripts/wip.sh
+- dev:      starts development services and CLI watching in the background
 - review:
     review a set of files passed via .yml
     defaults to moon for now 
@@ -85,7 +83,7 @@ g front logs should live in logs/front.log, not logs/terminal.log
 ## Readme
 All instructions in the readme should be runnable from anywhere on the machine.
 It means using one of these two options:
-- CLI, eg `g watch`
+- CLI, eg `g test`
 - full path script, eg `$HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh`
 
 Keep the readme barebones. We only want the essential.

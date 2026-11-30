@@ -35,15 +35,12 @@ enum Commands {
         #[arg(value_enum, default_value = "zsh")]
         shell: CompletionShell,
     },
+    /// Start development services and CLI watching in the background.
+    Dev,
     /// Format the CLI Rust source with cargo fmt.
     Format,
     /// Run the project's scripts/front.sh.
     Front,
-    /// Run Moonlighter workflows.
-    Moon {
-        #[command(subcommand)]
-        command: MoonCommands,
-    },
     /// Review files from a YAML specification or a Moonlighter review prefix.
     Review {
         /// YAML path or unique Moonlighter review prefix, such as 01.
@@ -61,19 +58,6 @@ enum Commands {
     },
     /// Run the project's scripts/up.sh.
     Up,
-    /// Manage background rebuilding and installation of the CLI.
-    Watch {
-        #[arg(value_enum, default_value = "start")]
-        action: WatchAction,
-    },
-    /// Run the CLI work-in-progress todo workflow.
-    Wip,
-}
-
-#[derive(Subcommand)]
-enum MoonCommands {
-    /// Generate improvement proposals from the Moonlighter specification.
-    Wip,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -101,22 +85,6 @@ impl TestSuite {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, ValueEnum)]
-enum WatchAction {
-    Start,
-    Status,
-    Stop,
-}
-
-impl WatchAction {
-    fn as_str(&self) -> &'static str {
-        match self {
-            Self::Start => "start",
-            Self::Status => "status",
-            Self::Stop => "stop",
-        }
-    }
-}
 
 #[derive(Clone, ValueEnum)]
 enum CompletionShell {
@@ -133,19 +101,13 @@ fn main() -> ExitCode {
         Commands::Front => "front",
         Commands::Format => "format",
         Commands::Test { .. } => "test",
-        Commands::Moon { .. } => "moon",
         Commands::Review { .. } => "review",
-        Commands::Wip => "wip",
-        Commands::Watch { action } => action.as_str(),
+        Commands::Dev => "dev",
         Commands::Todo { .. } => "todo",
         Commands::Completions { .. } => "completions",
     };
     let invocation = match &cli.command {
-        Commands::Watch { .. } => format!("g watch {command_name}"),
         Commands::Test { suite } => format!("g test {}", suite.as_str()),
-        Commands::Moon {
-            command: MoonCommands::Wip,
-        } => "g moon wip".to_owned(),
         _ => format!("g {command_name}"),
     };
 
@@ -161,29 +123,13 @@ fn main() -> ExitCode {
             generate(shell, &mut Cli::command(), "g", &mut std::io::stdout());
             ExitCode::SUCCESS
         }
+        Commands::Dev => run_dev(),
         Commands::Todo { spec_file } => run_todo(&spec_file),
         Commands::Review { specification } => run_review(&specification),
-        Commands::Moon {
-            command: MoonCommands::Wip,
-        } => {
-            let Some(home) = env::var_os("HOME") else {
-                let message = "Cannot run Moonlighter wip: HOME is not set";
-                logging::record(message);
-                if logging::command_message(message).is_err() {
-                    eprintln!("{message}");
-                }
-                return ExitCode::FAILURE;
-            };
-
-            let spec_path = moon_wip_spec_path(std::path::Path::new(&home));
-            run_todo(&spec_path.to_string_lossy())
-        }
         Commands::Up => run_script("bash", "scripts/up.sh", &[]),
         Commands::Front => run_script("bash", "scripts/front.sh", &[]),
         Commands::Format => run_format(),
         Commands::Test { suite } => run_tests(suite),
-        Commands::Wip => run_script("bash", "cli/scripts/wip.sh", &[]),
-        Commands::Watch { action } => run_script("zsh", "cli/scripts/watch.sh", &[action.as_str()]),
     };
 
     logging::record(&format!(
@@ -212,9 +158,6 @@ fn run_review(specification: &str) -> ExitCode {
     }
 }
 
-fn moon_wip_spec_path(home: &std::path::Path) -> PathBuf {
-    home.join("github.com/loicbourgois/gravitle/front/moonlighter/wip.yml")
-}
 
 fn run_todo(spec_file: &str) -> ExitCode {
     match todo::todo(spec_file) {
@@ -440,4 +383,32 @@ fn run_logged_command_to(command: &mut Command, log_name: &str) -> io::Result<Ex
         stderr_result?;
         Ok(status)
     })
+}
+
+fn run_dev() -> ExitCode {
+    let Some(home) = env::var_os("HOME") else {
+        eprintln!("Cannot run development services: HOME is not set");
+        return ExitCode::FAILURE;
+    };
+
+    let project_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle");
+
+    let result = Command::new("uv")
+        .args(["run", "--no-project", "python", "-u"])
+        .arg(project_dir.join("cli/scripts/dev.py"))
+        .current_dir(&project_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status();
+
+    match result {
+        Ok(status) => ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8),
+        Err(error) => {
+            let message = format!("Failed to start development services: {error}");
+            logging::record(&message);
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
 }

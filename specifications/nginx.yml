@@ -1,0 +1,17 @@
+command: g todo $HOME/github.com/loicbourgois/gravitle/specifications/nginx.yml
+
+
+models:
+  - openai/gpt-6.1-terra
+
+
+files:
+  - file://./../../gravitle/specifications/nginx.yml
+  - file://./../../gravitle/specifications/nginx.md
+  - file://./../../gravitle/docker-compose.yml
+  - file://./../../gravitle/nginx/local.conf
+
+
+rules:
+  # - first, raise files missing from gravitle/specifications/g_dev.yml
+  - ensure implementation conforms to specification

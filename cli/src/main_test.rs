@@ -103,20 +103,18 @@ fn command_descriptions_match_their_behavior() {
 
     for (name, expected) in [
         ("completions", "Generate shell completions; defaults to Zsh"),
+        (
+            "dev",
+            "Start development services and CLI watching in the background",
+        ),
         ("format", "Format the CLI Rust source with cargo fmt"),
         ("front", "Run the project's scripts/front.sh"),
         ("test", "Run CLI tests; defaults to both Rust and Python"),
         ("up", "Run the project's scripts/up.sh"),
         (
-            "watch",
-            "Manage background rebuilding and installation of the CLI",
-        ),
-        ("wip", "Run the CLI work-in-progress todo workflow"),
-        (
             "todo",
             "Generate todo improvement proposals from a YAML specification",
         ),
-        ("moon", "Run Moonlighter workflows"),
         (
             "review",
             "Review files from a YAML specification or a Moonlighter review prefix",

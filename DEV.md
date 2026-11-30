@@ -7,18 +7,9 @@ $HOME/github.com/loicbourgois/gravitle/cli/install.sh
 ```
 
 
-## Development - Chrono
+## Build
 ```sh
-$HOME/github.com/loicbourgois/gravitle/generate.sh
-$HOME/github.com/loicbourgois/gravitle/format.sh
-$HOME/github.com/loicbourgois/gravitle/lint_all.sh
-$HOME/github.com/loicbourgois/gravitle/build_chrono.sh
-$HOME/github.com/loicbourgois/gravitle/front.sh
-http://localhost:82/?debug=true
-http://localhost:82/?debug=true&darkmode=true
-http://localhost:82/?debug=true&randomseed=true&stars=1
-http://localhost:82/?debug=true&seed=0.6137747297407333&stars=1
-http://localhost:82/?debug=true&seed=fonecu-gaxisi&stars=1
+$HOME/github.com/loicbourgois/gravitle/scripts/build_cli.sh
 ```
 
 
@@ -33,6 +24,21 @@ http://localhost:82/?debug=true&seed=fonecu-gaxisi&stars=1
 ## Review
 ```sh
 $HOME/github.com/loicbourgois/gravitle/front/chrono/review/optimize.sh
+```
+
+
+## Development - Starlight
+```sh
+$HOME/github.com/loicbourgois/gravitle/generate.sh
+$HOME/github.com/loicbourgois/gravitle/format.sh
+$HOME/github.com/loicbourgois/gravitle/lint_all.sh
+$HOME/github.com/loicbourgois/gravitle/build_chrono.sh
+$HOME/github.com/loicbourgois/gravitle/front.sh
+http://localhost:82/?debug=true
+http://localhost:82/?debug=true&darkmode=true
+http://localhost:82/?debug=true&randomseed=true&stars=1
+http://localhost:82/?debug=true&seed=0.6137747297407333&stars=1
+http://localhost:82/?debug=true&seed=fonecu-gaxisi&stars=1
 ```
 
 

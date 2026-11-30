@@ -33,3 +33,5 @@ front/moonlighter/*.wasm
 
 cli/target
 cli/logs
+
+logs
