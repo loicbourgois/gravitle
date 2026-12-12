@@ -56,7 +56,6 @@ fn all_tests_expand_to_both_suites() {
     );
 }
 
-
 #[test]
 fn selecting_one_suite_builds_only_its_command() {
     let directory = std::path::Path::new("/tmp/gravitle/cli");

@@ -83,7 +83,6 @@ fn short_model_name(model: &str) -> String {
         .collect()
 }
 
-
 pub fn todo(spec_file: &str) -> Result<(), Box<dyn std::error::Error>> {
     run_specification(spec_file, TODO_TEMPLATE)
 }

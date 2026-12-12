@@ -30,10 +30,7 @@ fn unique_prefix_resolves_yaml_and_ignores_generated_outputs() {
     fs::write(&specification, "models: []\n").unwrap();
     fs::write(directory.0.join("01_performance.yml.t.p.md"), "prompt").unwrap();
     fs::create_dir(directory.0.join("01_directory.yml")).unwrap();
-    assert_eq!(
-        resolve_prefix(&directory.0, "01").unwrap(),
-        specification,
-    );
+    assert_eq!(resolve_prefix(&directory.0, "01").unwrap(), specification,);
 }
 
 #[test]

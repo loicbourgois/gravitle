@@ -29,6 +29,46 @@ fn read_api_key(path: &std::path::Path) -> Result<String, Box<dyn std::error::Er
     Ok(key.to_owned())
 }
 
+pub fn call_openrouter_routed(
+    api_key: &str,
+    provider: &str,
+    model: &str,
+    reasoning: &str,
+    prompt: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let client = reqwest::blocking::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(2 * 60))
+        .build()?;
+
+    let response = client
+        .post("https://openrouter.ai/api/v1/chat/completions")
+        .bearer_auth(api_key)
+        .json(&routed_request(provider, model, reasoning, prompt))
+        .send()?;
+
+    let status = response.status();
+    let body = response.text()?;
+
+    if !status.is_success() {
+        return Err(format!("OpenRouter request failed with {status}: {body}").into());
+    }
+
+    parse_response_content(&body)
+}
+
+fn routed_request(provider: &str, model: &str, reasoning: &str, prompt: &str) -> serde_json::Value {
+    json!({
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "reasoning": {"effort": reasoning},
+        "provider": {
+            "only": [provider],
+            "allow_fallbacks": false
+        }
+    })
+}
+
 pub fn call_openrouter(
     api_key: &str,
     model: &str,

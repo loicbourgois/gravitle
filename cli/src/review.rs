@@ -21,8 +21,8 @@ fn resolve_specification(specification: &str) -> Result<PathBuf, Box<dyn Error>>
         return Ok(path.to_path_buf());
     }
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let directory = PathBuf::from(home)
-        .join("github.com/loicbourgois/gravitle/front/moonlighter/review");
+    let directory =
+        PathBuf::from(home).join("github.com/loicbourgois/gravitle/front/moonlighter/review");
     resolve_prefix(&directory, specification)
 }
 

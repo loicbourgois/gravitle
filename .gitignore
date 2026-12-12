@@ -35,3 +35,5 @@ cli/target
 cli/logs
 
 logs
+
+**/wip.yml.*p.md

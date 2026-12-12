@@ -2,10 +2,11 @@
 #[path = "main_test.rs"]
 mod tests;
 
+mod commands;
 mod logging;
 mod openrouter;
-mod todo;
 mod review;
+mod todo;
 
 use std::{
     env,
@@ -30,6 +31,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Generate implementation responses from a WIP YAML file.
+    Code {
+        /// WIP YAML path; input paths resolve beside this file.
+        path: String,
+    },
     /// Generate shell completions; defaults to Zsh.
     Completions {
         #[arg(value_enum, default_value = "zsh")]
@@ -85,7 +91,6 @@ impl TestSuite {
     }
 }
 
-
 #[derive(Clone, ValueEnum)]
 enum CompletionShell {
     Bash,
@@ -98,6 +103,7 @@ fn main() -> ExitCode {
 
     let command_name = match &cli.command {
         Commands::Up => "up",
+        Commands::Code { .. } => "code",
         Commands::Front => "front",
         Commands::Format => "format",
         Commands::Test { .. } => "test",
@@ -128,6 +134,7 @@ fn main() -> ExitCode {
         Commands::Review { specification } => run_review(&specification),
         Commands::Up => run_script("bash", "scripts/up.sh", &[]),
         Commands::Front => run_script("bash", "scripts/front.sh", &[]),
+        Commands::Code { path } => commands::code::run(&path),
         Commands::Format => run_format(),
         Commands::Test { suite } => run_tests(suite),
     };
@@ -157,7 +164,6 @@ fn run_review(specification: &str) -> ExitCode {
         }
     }
 }
-
 
 fn run_todo(spec_file: &str) -> ExitCode {
     match todo::todo(spec_file) {
@@ -222,13 +228,7 @@ fn run_project_command(
     let project_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle");
     let path = project_dir.join(relative_path);
 
-    let mut command = project_command(
-        &project_dir,
-        program,
-        prefix_args,
-        relative_path,
-        args,
-    );
+    let mut command = project_command(&project_dir, program, prefix_args, relative_path, args);
 
     let log_name = if relative_path == "scripts/front.sh" {
         "front.log"
@@ -271,22 +271,22 @@ fn test_commands(cli_dir: &std::path::Path, suite: TestSuite) -> Vec<Command> {
                     command
                 }
                 TestSuite::Python => {
-    let mut command = Command::new("uv");
-    command
-        .args([
-            "run",
-            "--no-project",
-            "python",
-            "-u",
-            "-m",
-            "unittest",
-            "discover",
-            "-s",
-        ])
-        .arg(cli_dir.join("scripts"))
-        .args(["-p", "*_test.py"]);
-    command
-}
+                    let mut command = Command::new("uv");
+                    command
+                        .args([
+                            "run",
+                            "--no-project",
+                            "python",
+                            "-u",
+                            "-m",
+                            "unittest",
+                            "discover",
+                            "-s",
+                        ])
+                        .arg(cli_dir.join("scripts"))
+                        .args(["-p", "*_test.py"]);
+                    command
+                }
                 TestSuite::All => unreachable!("all expands into individual suites"),
             };
             command.current_dir(cli_dir);

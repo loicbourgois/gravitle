@@ -44,7 +44,7 @@ Don't propose unnecessary improvements.
 
 
 # General rules
-- file paths formated as file://./../../gravitle/cli/README.md for easy navigation.
+- file paths formated as file://./......./gravitle/cli/README.md for easy navigation.
 
 
 # Specific Rules
