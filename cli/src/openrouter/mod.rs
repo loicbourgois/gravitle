@@ -38,7 +38,7 @@ pub fn call_openrouter_routed(
 ) -> Result<String, Box<dyn std::error::Error>> {
     let client = reqwest::blocking::Client::builder()
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(2 * 60))
+        .timeout(Duration::from_secs(5 * 60))
         .build()?;
 
     let response = client
@@ -76,7 +76,7 @@ pub fn call_openrouter(
 ) -> Result<String, Box<dyn std::error::Error>> {
     let client = reqwest::blocking::Client::builder()
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(2 * 60))
+        .timeout(Duration::from_secs(5 * 60))
         .build()?;
     // https://openrouter.ai/docs/api_reference/responses/reasoning#reasoning-effort-levels
     let reasoning = match model {

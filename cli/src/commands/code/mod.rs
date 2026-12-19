@@ -114,7 +114,7 @@ impl Model {
 
         let response = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(2 * 60))
+            .timeout(Duration::from_secs(5 * 60))
             .build()?
             .post("https://api.openai.com/v1/chat/completions")
             .bearer_auth(key.trim())

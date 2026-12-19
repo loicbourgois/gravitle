@@ -1,0 +1,60 @@
+* {
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #fff;
+  background: #04070c;
+  font: 14px/1.25 monospace;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#status {
+  position: fixed;
+  inset: auto 0 0;
+  background: #18212e;
+}
+
+#view-controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+  display: grid;
+  max-width: min(19rem, 100vw);
+  background: #18212e;
+}
+
+#view-controls button {
+  color: inherit;
+  background: inherit;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+
+#view-key {
+  display: grid;
+  color: #c3cfdd;
+}
+
+#view-key > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#view-key > span[aria-hidden="true"] {
+  visibility: hidden;
+}

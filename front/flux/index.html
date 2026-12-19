@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gravitle — Flux</title>
+  <link rel="stylesheet" href="./index.css">
+  <script type="module" src="./index.js"></script>
+</head>
+<body>
+  <canvas aria-label="Floating solar panels, batteries, core, lights, and wires">
+    This simulation requires WebGPU.
+  </canvas>
+  <div id="view-controls" role="group" aria-label="View"
+    aria-describedby="view-key">
+    <button type="button" value="standard" aria-pressed="true"
+      data-description="Element colors and energy activity.">✔ standard</button>
+    <button type="button" value="storage" aria-pressed="false"
+      data-description="Brightness = stored charge / capacity. Wires do not store charge.">storage</button>
+    <button type="button" value="activity" aria-pressed="false"
+      data-description="Blue: production/charging. Orange: consumption/discharging. Wires: throughput. Brightness is relative to rated flow.">production / consumption</button>
+    <button type="button" value="temperature" aria-pressed="false"
+      data-description="Simulated temperature: blue at 20 °C, red at 80 °C.">temperature</button>
+    <small id="view-key"></small>
+  </div>
+  <p id="status" role="alert" hidden></p>
+</body>
+</html>

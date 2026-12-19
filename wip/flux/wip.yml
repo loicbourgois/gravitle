@@ -1,0 +1,22 @@
+commands:
+  - g code ~/github.com/github.com/loicbourgois/gravitle/wip/flux/wip.yml
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+specifications:
+  - file://./../../../gravitle/specifications/flux/README.md
+implementation:
+  - file://./../../../gravitle/front/flux/index.css
+  - file://./../../../gravitle/front/flux/index.html
+  - file://./../../../gravitle/front/flux/index.js
+  - file://./../../../gravitle/front/flux/main.wgsl
+  - file://./../../../gravitle/front/flux/config.js
+  - file://./../../../gravitle/front/flux/README.md
+logs:
+  - file://./../../../gravitle/logs/lint.log
+rules:
+  - n/a
+  - crete new files if needed
+  - keep the code tight, refactor as you go
+  - use camel_case
+  - for markdown, no tables. use sections and lists instead

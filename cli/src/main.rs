@@ -5,8 +5,6 @@ mod tests;
 mod commands;
 mod logging;
 mod openrouter;
-mod review;
-mod todo;
 
 use std::{
     env,
@@ -31,10 +29,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Generate implementation responses from a WIP YAML file.
+    /// Generate implementation responses or review implementation.
+    #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
     Code {
         /// WIP YAML path; input paths resolve beside this file.
-        path: String,
+        #[arg(required = true)]
+        path: Option<String>,
+        #[command(subcommand)]
+        command: Option<CodeCommand>,
     },
     /// Generate shell completions; defaults to Zsh.
     Completions {
@@ -47,9 +49,10 @@ enum Commands {
     Format,
     /// Run the project's scripts/front.sh.
     Front,
-    /// Review files from a YAML specification or a Moonlighter review prefix.
+    /// Generate review responses from a WIP YAML file.
     Review {
-        /// YAML path or unique Moonlighter review prefix, such as 01.
+        /// WIP YAML path; input paths resolve beside this file.
+        #[arg(value_name = "PATH")]
         specification: String,
     },
     /// Run CLI tests; defaults to both Rust and Python.
@@ -64,6 +67,15 @@ enum Commands {
     },
     /// Run the project's scripts/up.sh.
     Up,
+}
+
+#[derive(Subcommand)]
+enum CodeCommand {
+    /// Review implementation from a WIP YAML file.
+    Review {
+        /// WIP YAML path; input paths resolve beside this file.
+        path: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -103,6 +115,10 @@ fn main() -> ExitCode {
 
     let command_name = match &cli.command {
         Commands::Up => "up",
+        Commands::Code {
+            command: Some(CodeCommand::Review { .. }),
+            ..
+        } => "code review",
         Commands::Code { .. } => "code",
         Commands::Front => "front",
         Commands::Format => "format",
@@ -134,7 +150,11 @@ fn main() -> ExitCode {
         Commands::Review { specification } => run_review(&specification),
         Commands::Up => run_script("bash", "scripts/up.sh", &[]),
         Commands::Front => run_script("bash", "scripts/front.sh", &[]),
-        Commands::Code { path } => commands::code::run(&path),
+        Commands::Code { path, command } => match (path, command) {
+            (None, Some(CodeCommand::Review { path })) => commands::code_review::run(&path),
+            (Some(path), None) => commands::code::run(&path),
+            _ => unreachable!("clap requires either a path or a code subcommand"),
+        },
         Commands::Format => run_format(),
         Commands::Test { suite } => run_tests(suite),
     };
@@ -152,21 +172,11 @@ fn main() -> ExitCode {
 }
 
 fn run_review(specification: &str) -> ExitCode {
-    match review::review(specification) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            let message = format!("Review failed: {error}");
-            logging::record(&message);
-            if logging::command_message(&message).is_err() {
-                eprintln!("{message}");
-            }
-            ExitCode::FAILURE
-        }
-    }
+    commands::review::run(specification)
 }
 
 fn run_todo(spec_file: &str) -> ExitCode {
-    match todo::todo(spec_file) {
+    match commands::todo::todo(spec_file) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             let message = format!("Todo failed: {error}");
