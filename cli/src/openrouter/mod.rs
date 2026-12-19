@@ -8,7 +8,7 @@ use std::time::Duration;
 pub fn openrouter_api_key() -> Result<String, Box<dyn std::error::Error>> {
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
     let path = std::path::PathBuf::from(home)
-        .join("github.com/loicbourgois/gravitle_local/openrouter_key");
+        .join("github.com/loicbourgois/gravitle_local/secrets.yml");
 
     read_api_key(&path)
 }
@@ -16,14 +16,36 @@ pub fn openrouter_api_key() -> Result<String, Box<dyn std::error::Error>> {
 fn read_api_key(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
     let contents = std::fs::read_to_string(path).map_err(|error| {
         format!(
-            "Could not read OpenRouter API key file {}: {error}",
+            "Could not read OpenRouter secrets file {}: {error}",
             path.display()
         )
     })?;
-    let key = contents.trim();
+
+    let secrets: serde_yaml::Value = serde_yaml::from_str(&contents).map_err(|error| {
+        format!(
+            "Could not parse OpenRouter secrets file {}: {error}",
+            path.display()
+        )
+    })?;
+
+    let key = secrets
+        .get("openrouter")
+        .and_then(|openrouter| openrouter.get("key"))
+        .and_then(serde_yaml::Value::as_str)
+        .ok_or_else(|| {
+            format!(
+                "OpenRouter secrets file {} must contain a string at openrouter.key",
+                path.display()
+            )
+        })?
+        .trim();
 
     if key.is_empty() {
-        return Err(format!("OpenRouter API key file {} is empty", path.display()).into());
+        return Err(format!(
+            "OpenRouter API key at openrouter.key in {} is empty",
+            path.display()
+        )
+        .into());
     }
 
     Ok(key.to_owned())

@@ -45,10 +45,20 @@ enum Commands {
     },
     /// Start development services and CLI watching in the background.
     Dev,
+    /// Flag inconsistencies between references and specifications.
+    Flag {
+        /// WIP YAML path; input paths resolve beside this file.
+        path: String,
+    },
     /// Format the CLI Rust source with cargo fmt.
     Format,
     /// Run the project's scripts/front.sh.
     Front,
+    /// Generate refactor responses from a WIP YAML file.
+    Refactor {
+        /// WIP YAML path; input paths resolve beside this file.
+        path: String,
+    },
     /// Generate review responses from a WIP YAML file.
     Review {
         /// WIP YAML path; input paths resolve beside this file.
@@ -121,8 +131,10 @@ fn main() -> ExitCode {
         } => "code review",
         Commands::Code { .. } => "code",
         Commands::Front => "front",
+        Commands::Flag { .. } => "flag",
         Commands::Format => "format",
         Commands::Test { .. } => "test",
+        Commands::Refactor { .. } => "refactor",
         Commands::Review { .. } => "review",
         Commands::Dev => "dev",
         Commands::Todo { .. } => "todo",
@@ -146,7 +158,9 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Commands::Dev => run_dev(),
+        Commands::Flag { path } => commands::flag::run(&path),
         Commands::Todo { spec_file } => run_todo(&spec_file),
+        Commands::Refactor { path } => commands::refactor::run(&path),
         Commands::Review { specification } => run_review(&specification),
         Commands::Up => run_script("bash", "scripts/up.sh", &[]),
         Commands::Front => run_script("bash", "scripts/front.sh", &[]),

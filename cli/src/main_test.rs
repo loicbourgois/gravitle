@@ -3,6 +3,7 @@ use crate::Commands;
 use crate::CompletionShell;
 use clap::Parser;
 
+
 #[test]
 fn completions_default_to_zsh() {
     let cli = Cli::try_parse_from(["g", "completions"]).unwrap();

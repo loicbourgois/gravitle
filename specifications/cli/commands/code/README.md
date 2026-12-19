@@ -8,34 +8,6 @@
 - path: path to a wip.yml file
 
 
-## Logs
-
-
-### Terminal
-Print to terminal
-
-
-### Disk
-save to `~/github.com/loicbourgois/gravitle/logs/commands/code.log`
-each new run totally replace the file
-
-in the `.log` file, the paths should be written as `~/...` not `/Users/<user>/...`
-we want to anonymize the base of the path
-
-timestamp should be visible in terminal and in file
-
-timestamp are utc `yyyy-mm-dd hh:mm:ss`
-
-
-```log
-[2026-12-12 16:29:37] [start] g code ~/github.com/loicbourgois/gravitle/wip/cli/commands/code/wip.yml
-[2026-12-12 16:29:37] [ wip ] writing ~/github.com/loicbourgois/gravitle/wip/cli/commands/code/wip.yml.cp.md
-[2026-12-12 16:29:37] [ wip ] asking openrouter/openai/openai/gpt-6.1-sol/high
-[2026-12-12 16:30:05] [ wip ] ✅ ~/github.com/loicbourgois/gravitle/wip/cli/commands/code/wip.yml.cr.gpt-6.1-sol.md
-[2026-12-12 16:30:05] [ end ] success
-```
-
-
 ### Status
 Depending on status, 
 

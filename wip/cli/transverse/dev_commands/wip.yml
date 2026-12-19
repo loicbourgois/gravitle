@@ -1,0 +1,17 @@
+commands:
+  - g flag ~/github.com/loicbourgois/gravitle/wip/cli/transverse/dev_commands/wip.yml
+models:
+  # - openrouter/mistral/z-ai/glm-5.4/minimal
+  # - openrouter/mistral/z-ai/glm-5.4/high
+  # - openrouter/mistral/z-ai/glm-5.3/high
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+specifications:
+  - file://./../../../../../gravitle/specifications/cli/commands/code/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/code_review/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/flag/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/review/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/README.md
+  - file://./../../../../../gravitle/specifications/cli/README.md
+rules:
+  - n/a

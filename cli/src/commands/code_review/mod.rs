@@ -3,11 +3,109 @@ use std::{
     collections::HashSet,
     error::Error,
     ffi::OsString,
-    fs,
+    fs::{self, File},
+    io::{self, Write},
     path::{Path, PathBuf},
     process::ExitCode,
     time::Duration,
 };
+
+enum ResponseStatus {
+    Error,
+    MissingContext,
+    Review,
+    Ok,
+}
+
+impl ResponseStatus {
+    fn parse(response: &str) -> Self {
+        let status = response
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or_default()
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect::<String>()
+            .to_lowercase();
+
+        match status.as_str() {
+            "missingcontext" => Self::MissingContext,
+            "review" => Self::Review,
+            "ok" => Self::Ok,
+            _ => Self::Error,
+        }
+    }
+
+    fn symbol(&self) -> &'static str {
+        match self {
+            Self::Error => "❌",
+            Self::MissingContext => "⚠️",
+            Self::Review => "👀",
+            Self::Ok => "✅",
+        }
+    }
+}
+
+struct CommandLog {
+    file: File,
+}
+
+impl CommandLog {
+    fn open() -> Result<Self> {
+        let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+        let path =
+            PathBuf::from(home).join("github.com/loicbourgois/gravitle/logs/commands/code_review.log");
+
+        fs::create_dir_all(path.parent().ok_or("Invalid command log path")?)?;
+
+        Ok(Self {
+            file: File::create(path)?,
+        })
+    }
+
+    fn message(&mut self, message: &str) -> io::Result<()> {
+        let message = timestamped_message(message);
+        let disk_message = std::env::var_os("HOME")
+            .map(|home| {
+                let home = home.to_string_lossy();
+                let home = home.trim_end_matches('/');
+
+                if home.is_empty() {
+                    message.clone()
+                } else {
+                    message.replace(home, "~")
+                }
+            })
+            .unwrap_or_else(|| message.clone());
+
+        writeln!(self.file, "{disk_message}")?;
+        self.file.flush()?;
+
+        let stdout = io::stdout();
+        writeln!(stdout.lock(), "{message}")
+    }
+}
+
+fn timestamped_message(message: &str) -> String {
+    let timestamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+
+    message
+        .split('\n')
+        .map(|line| format!("[{timestamp}] {line}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn display_path(path: &Path) -> String {
+    if let Some(home) = std::env::var_os("HOME") {
+        if let Ok(relative) = path.strip_prefix(Path::new(&home)) {
+            return format!("~/{}", relative.display());
+        }
+    }
+
+    path.display().to_string()
+}
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -101,13 +199,23 @@ impl Model {
 }
 
 pub fn run(path: &str) -> ExitCode {
-    match generate(Path::new(path)) {
+    let mut log = match CommandLog::open() {
+        Ok(log) => log,
+        Err(error) => {
+            eprintln!(
+                "{}",
+                timestamped_message(&format!("[ end ] failure: {error}"))
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match generate(Path::new(path), &mut log) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let message = format!("Code review failed: {error}");
-            crate::logging::record(&message);
-            if crate::logging::command_message(&message).is_err() {
-                eprintln!("{message}");
+            let message = format!("[ end ] failure: {error}");
+            if log.message(&message).is_err() {
+                eprintln!("{}", timestamped_message(&message));
             }
             ExitCode::FAILURE
         }
@@ -170,7 +278,9 @@ fn render_prompt(template: &str, replacements: &[(&str, &str)]) -> String {
     rendered
 }
 
-fn generate(path: &Path) -> Result<()> {
+fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
+    log.message(&format!("[start] g code review {}", display_path(path)))?;
+
     let document: Value = serde_yaml::from_str(&fs::read_to_string(path)?)?;
     if !document.is_object() {
         return Err("WIP YAML must be a mapping".into());
@@ -209,7 +319,7 @@ fn generate(path: &Path) -> Result<()> {
         let contents = fs::read_to_string(&source).map_err(|error| {
             format!(
                 "Could not read implementation input {input:?} (resolved to {}): {error}",
-                source.display()
+                display_path(&source)
             )
         })?;
 
@@ -239,22 +349,31 @@ fn generate(path: &Path) -> Result<()> {
 
     let prompt_path = appended_path(path, ".crp.md");
     fs::write(&prompt_path, &prompt)?;
-    crate::logging::command_message(&format!("Wrote {}", prompt_path.display()))?;
+    log.message(&format!("[ wip ] writing {}", display_path(&prompt_path)))?;
 
     std::thread::scope(|scope| -> Result<()> {
         let mut workers = Vec::with_capacity(models.len());
 
         for model in &models {
+            let route = format!("{}/{}/{}", model.provider, model.model, model.reasoning);
+            let route = match &model.router {
+                Some(router) => format!("{router}/{route}"),
+                None => route,
+            };
+
+            log.message(&format!("[ wip ] asking {route}"))?;
+
             let prompt = &prompt;
             let worker = scope.spawn(move || {
                 let response = model.call(prompt).map_err(|error| error.to_string())?;
+                let status = ResponseStatus::parse(&response);
                 let response_path = appended_path(path, &format!(".crr.{}.md", model.short_name()));
 
                 fs::write(&response_path, response).map_err(|error| {
-                    format!("Could not write {}: {error}", response_path.display())
+                    format!("Could not write {}: {error}", display_path(&response_path))
                 })?;
 
-                Ok::<PathBuf, String>(response_path)
+                Ok::<(PathBuf, ResponseStatus), String>((response_path, status))
             });
 
             workers.push((model, worker));
@@ -267,11 +386,19 @@ fn generate(path: &Path) -> Result<()> {
                 .join()
                 .unwrap_or_else(|_| Err("Request worker panicked".to_owned()))
             {
-                Ok(response_path) => {
-                    crate::logging::command_message(&format!(
-                        "Wrote {}",
-                        response_path.display()
+                Ok((response_path, status)) => {
+                    log.message(&format!(
+                        "[ wip ] {} {}",
+                        status.symbol(),
+                        display_path(&response_path)
                     ))?;
+
+                    if matches!(status, ResponseStatus::Error) {
+                        failures.push(format!(
+                            "{}: response reports ERROR or has an unparseable status",
+                            model.short_name()
+                        ));
+                    }
                 }
                 Err(error) => {
                     failures.push(format!("{}: {error}", model.short_name()));
@@ -284,5 +411,8 @@ fn generate(path: &Path) -> Result<()> {
         } else {
             Err(failures.join("\n").into())
         }
-    })
+    })?;
+
+    log.message("[ end ] success")?;
+    Ok(())
 }

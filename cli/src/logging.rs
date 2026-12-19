@@ -1,12 +1,54 @@
-use std::io::BufRead;
-use std::sync::Mutex;
 use std::{
     collections::VecDeque,
     env,
-    fs::{self, OpenOptions},
-    io::{self, Write},
-    path::Path,
+    fs::{self, File, OpenOptions},
+    io::{self, BufRead, Write},
+    path::{Path, PathBuf},
+    sync::Mutex,
 };
+
+pub struct CommandLog {
+    file: File,
+    home: PathBuf,
+}
+
+impl CommandLog {
+    pub fn open(command: &str) -> io::Result<Self> {
+        let home = env::var_os("HOME")
+            .map(PathBuf::from)
+            .ok_or_else(|| io::Error::other("HOME is not set"))?;
+        let directory = home.join("github.com/loicbourgois/gravitle/logs/commands");
+
+        fs::create_dir_all(&directory)?;
+
+        Ok(Self {
+            file: File::create(directory.join(format!("{command}.log")))?,
+            home,
+        })
+    }
+
+    pub fn message(&mut self, message: &str) -> io::Result<()> {
+        let message = Self::timestamped_message(&normalize_paths(message, &self.home));
+
+        writeln!(self.file, "{message}")?;
+        self.file.flush()?;
+
+        let stdout = io::stdout();
+        let mut terminal = stdout.lock();
+        writeln!(terminal, "{message}")?;
+        terminal.flush()
+    }
+
+    pub fn timestamped_message(message: &str) -> String {
+        let timestamp = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+
+        message
+            .split('\n')
+            .map(|line| format!("[{timestamp}] {line}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
 
 use chrono::Utc;
 use fs2::FileExt;

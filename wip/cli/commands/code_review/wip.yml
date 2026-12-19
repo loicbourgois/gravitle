@@ -16,9 +16,10 @@ specifications:
 implementation:
   - file://./../../../../../gravitle/cli/src/commands/code_review/mod.rs
   - file://./../../../../../gravitle/cli/src/commands/code_review/prompt.md
-  - file://./../../../../../gravitle/cli/src/openrouter.rs
+  - file://./../../../../../gravitle/cli/src/openrouter/mod.rs
   - file://./../../../../../gravitle/cli/src/commands/mod.rs
   - file://./../../../../../gravitle/cli/src/main.rs
+  - file://./../../../../../gravitle/cli/src/logging.rs
   - file://./../../../../../gravitle/cli/Cargo.toml
 logs:
   - file://./../../../../../gravitle/logs/lint.log

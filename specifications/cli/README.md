@@ -1,4 +1,4 @@
-# Gravitle - CLI - Specifications
+# Gravitle CLI
 
 
 ## Tech
@@ -15,30 +15,9 @@ Python should be invoqued via uv.
     - all:      default
     - python:   discovers *_test.py in cli/scripts via uv
     - rust:     runs cargo test using cli/Cargo.toml
-- todo:     generates improvement proposals from a YAML specification
-    - requires a specification path
-    - reads models, files, and rules from the specification
-    - resolves relative file references beside the specification
-    - reports missing files before making API requests
-    - reads the OpenRouter API key as raw text from $HOME/github.com/loicbourgois/gravitle_local/openrouter_key
-    - writes <specification filename>.t.p.md beside the specification
-    - writes <specification filename>.t.r.<short model name>.md for each successful response
 - up:       runs $HOME/github.com/loicbourgois/gravitle/scripts/up.sh
 - watch:    runs $HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh
 - dev:      starts development services and CLI watching in the background
-- review:
-    review a set of files passed via .yml
-    defaults to moon for now 
-    auto reach full file, eg `g review 01` -> `g review $HOME/github.com/loicbourgois/gravitle/front/moonlighter/review/01_performance.yml`
-    similar to todo in how it uses openrouter
-
-    `01`should be translated to a full path, eg: $HOME/github.com/loicbourgois/gravitle/front/moonlighter/review/01_performance.yml
-    no a relative path
-
-
-## Todo command
-For the todo, we can leverage one or more models.
-As long as at least 1 model finishes, we are OK.
 
 
 ## Installation
