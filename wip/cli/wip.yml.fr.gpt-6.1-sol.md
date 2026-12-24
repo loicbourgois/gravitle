@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied specification contains no concrete contradictions. Generated-file exclusions qualify the general rebuild rule; log-file location requirements do not conflict with path formatting inside logs.
+Reviewed the supplied specification for mutually incompatible requirements. No references were supplied for comparison.
 
 # Executive summary
 
-No inconsistencies found.
+No concrete inconsistencies found.
 
 # Updates
 

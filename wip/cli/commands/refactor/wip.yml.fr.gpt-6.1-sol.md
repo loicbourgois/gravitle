@@ -1,6 +1,6 @@
 # Reasoning
 
-No mutually incompatible requirements were identified. Command-specific logging rules and rebuild exclusions qualify the general rules rather than contradict them.
+No mutually incompatible requirements were found. The terminal timestamp rule for `g batch` is an explicit exception to the general logging format. The command lists do not claim to be exhaustive.
 
 # Executive summary
 

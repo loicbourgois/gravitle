@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied implementation matches all three specified model-route formats. No concrete conflict with the other requirements is established by the provided material.
+The supplied implementation supports all specified model-route formats. No concrete conflict with the other supplied CLI requirements is established.
 
 # Executive summary
 

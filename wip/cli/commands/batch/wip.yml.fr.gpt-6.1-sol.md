@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied requirements are compatible. Explicit exceptions for batch output, ignored commands, and generated files qualify the general rules rather than contradict them.
+The supplied requirements are compatible. Batch-specific exceptions do not contradict the general CLI rules.
 
 # Executive summary
 
-No confirmed inconsistencies.
+No concrete inconsistencies found.
 
 # Updates
 

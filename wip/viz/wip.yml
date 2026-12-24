@@ -1,12 +1,13 @@
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
   - openrouter/mistral/mistralai/mistral-5-flash/high
-references:
-  - file://./../../../gravitle/generate/blueprint/thing.py
-  - file://./../../../gravitle/front/starlight/draw_particles.js
-  - file://./../../../gravitle/front/starlight/draw_particles.md
+references: []
+  # - file://./../../../gravitle/generate/blueprint/thing.py
+  # - file://./../../../gravitle/front/starlight/draw_particles.js
+  # - file://./../../../gravitle/front/starlight/draw_particles.md
 specifications:
   - file://./../../../gravitle/specifications/viz/README.md
+  # - file://./../../../gravitle/specifications/viz/001_starlight.md
 implementation:
   - file://./../../../gravitle/viz/front/blueprint/001/shape.txt
   - file://./../../../gravitle/viz/front/blueprint/001/size.txt
@@ -24,8 +25,8 @@ implementation:
   - file://./../../../gravitle/viz/front/materials/headlight.yml
   - file://./../../../gravitle/viz/front/materials/iron.yml
 
-  - file://./../../../gravitle/viz/front/render/001/fragment.wgsl
-  - file://./../../../gravitle/viz/front/render/001/config.yml
+  # - file://./../../../gravitle/viz/front/render/001/fragment.wgsl
+  # - file://./../../../gravitle/viz/front/render/001/config.yml
   - file://./../../../gravitle/viz/front/render/002/fragment.wgsl
   - file://./../../../gravitle/viz/front/render/002/config.yml
   - file://./../../../gravitle/viz/front/render/004/fragment.wgsl

@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied requirements are compatible. Apparent overlaps are expressly qualified: dry-run-only `🔄`, the `g batch` terminal-timestamp exception, generated-file rebuild exclusions, and ignore-controlled command skipping. The reference’s `ignore.code` and `ignore.refactor` settings therefore do not conflict with the specifications.
+No concrete contradictions were found. The apparent overlaps are explicitly reconciled: `g batch` is exempt from terminal timestamps, dry-run uses 🔄 while active commands use the braille spinner, and the reference’s `ignore` settings control which commands are skipped.
 
 # Executive summary
 
-No confirmed inconsistencies.
+None.
 
 # Updates
 

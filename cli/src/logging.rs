@@ -116,8 +116,14 @@ impl CommandLog {
         write_command_log_message(&mut self.file, &normalize_paths(message, &self.home))
     }
 
+
     pub fn timestamped_message(message: &str) -> String {
+        let message = match env::var_os("HOME") {
+            Some(home) => normalize_paths(message, Path::new(&home)),
+            None => message.to_owned(),
+        };
         let timestamp = Utc::now().format("[%Y-%m-%d %H:%M:%S]").to_string();
+
         message
             .split('\n')
             .map(|line| format!("{timestamp} {line}"))

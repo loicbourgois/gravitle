@@ -1,10 +1,17 @@
 # Reasoning
 
-The supplied status implementation excludes log files, checks response freshness before allowing review, rejects emoji-prefixed statuses, and orders actions as specified. No TODO markers are present.
+The status implementation already:
+- Excludes files listed under `logs`.
+- Checks response freshness before offering review.
+- Rejects emoji-prefixed statuses.
+- Hides OK tags unless verbose.
+- Orders actions as OK → execute → review → repair.
+
+No TODOs appear in the supplied code.
 
 # Executive summary
 
-- No specification-driven changes needed.
+- No changes required.
 
 # Updates
 

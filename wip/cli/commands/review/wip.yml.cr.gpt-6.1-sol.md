@@ -1,10 +1,11 @@
 # Reasoning
 
-The supplied implementation matches the specified output filenames, last-nonempty-line status parsing, and per-run logging with UTC timestamps and home-path anonymization. No TODOs are present in the supplied code.
+The supplied implementation matches the specified command routing, output filenames, YAML inputs, last-nonempty-line status parsing, and logging behavior. No TODOs are present in the supplied implementation.
 
 # Executive summary
 
-- No changes required.
+- No implementation changes required.
+- No tests added.
 
 # Updates
 

@@ -113,7 +113,7 @@ this will avoid a jump when the command is finished, and the next terminal promp
 
 ````
 ✅ g refactor...
-    ✅ ...
+    ☑️ ...
 ~/gh/s/cli/wip %
 ````
 
@@ -173,9 +173,9 @@ the top up `batch_max` actions should show updates in place
 
 ## Log input files
 
-file from the `.logs` section should be ignored when looking at new input files 
+files listed in the `.logs` section should be ignored when looking at new input files 
 
-invalid example:
+example of invalid behaviour:
 ```log
 🔄 g code ~/github.com/loicbourgois/gravitle/wip/cli/commands/status/wip.yml
     🆕 ~/github.com/loicbourgois/gravitle/wip/cli/commands/status/./../../../../../gravitle/logs/lint.log

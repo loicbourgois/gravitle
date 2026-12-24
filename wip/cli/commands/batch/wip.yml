@@ -3,9 +3,7 @@ commands:
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
   - openrouter/mistral/mistralai/mistral-5-flash/high
-  - openrouter/mistral/z-ai/glm-5.4/high
-  - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
-  # - deepseek/deepseek-v4.1-flash-1214
+  # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
 references:
   - file://./../../../../../gravitle/wip/cli/transverse/dev_commands/wip.yml
 specifications:

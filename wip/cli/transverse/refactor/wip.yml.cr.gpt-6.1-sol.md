@@ -1,11 +1,11 @@
 # Reasoning
 
-The specifications section is empty, and no TODOs appear in the supplied implementation. No required changes were identified; making changes would introduce unspecified behavior.
+The specifications section is empty, and no TODOs appear in the supplied code. Changes would require inventing requirements.
 
 # Executive summary
 
-- Leave the implementation unchanged.
-- No tests added.
+- No code changes proposed.
+- A specification file is needed to verify conformance.
 
 # Updates
 
@@ -13,4 +13,4 @@ None.
 
 # Status
 
-OK
+MISSING CONTEXT

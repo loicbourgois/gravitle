@@ -19,7 +19,7 @@ Print to terminal
 save to `~/github.com/loicbourgois/gravitle/logs/commands/<command>.log`
 each new run totally replace the file
 
-in the `.log` file, the paths should be written as `~/...` not `/Users/<user>/...`
+in the `.log` file, absolute paths should be formatted starting with a `~`
 we want to anonymize the base of the path
 
 

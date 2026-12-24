@@ -1,10 +1,10 @@
 # Reasoning
 
-The batch timestamp rule and generated-file rebuild exclusions are explicit exceptions to general requirements, not contradictions. The supplied command lists do not state that they are exhaustive.
+The supplied specifications contain no concrete contradictions. The timestamp exception for `g batch` and separate logging rules for `g watch` qualify the general logging requirements.
 
 # Executive summary
 
-No concrete inconsistencies found.
+No inconsistencies found.
 
 # Updates
 

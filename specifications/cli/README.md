@@ -30,7 +30,7 @@ zsh should be supported as the default
 
 
 ## Auto rebuild
-Any change to gravitle/cli should trigger a rebuild.
+Change to gravitle/cli non generated files should trigger a rebuild.
 A succesfull rebuild should trigger an install, including auto complete.
 The watch should be started via $HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh
 The watch should run in the background.

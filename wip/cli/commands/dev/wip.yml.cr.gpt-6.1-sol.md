@@ -1,19 +1,18 @@
 # Reasoning
 
 The supplied implementation matches the specifications:
+- Prerequisite checks, formatting, linting, installation, and service readiness are blocking.
+- Docker log forwarding and custom watching run detached afterward.
+- Repeated calls stop existing workers and recreate both Docker services.
+- Docker logs retain the configured 100 lines in the specified files.
+- nginx access logs use method, status, and path.
+- Watch events and Docker logs each have a single terminal-forwarding path.
 
-- Prerequisite checks, linting, installation, and Docker readiness checks are blocking.
-- Log forwarding and CLI watching run detached, leaving the terminal available.
-- Repeated calls serialize shutdown and restart both Docker services, the CLI watcher, and log forwarding.
-- Each component has one terminal-forwarding path, avoiding duplicate output.
-- Docker log files retain the configured 100 lines at the specified locations.
-- Nginx access logs use method, status, and query-free path.
-- No TODOs are present in the supplied code.
+No unresolved TODOs appear in the supplied code.
 
 # Executive summary
 
-- No implementation changes required.
-- No tests added.
+- No changes required.
 
 # Updates
 

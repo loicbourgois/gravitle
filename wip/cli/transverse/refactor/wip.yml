@@ -2,7 +2,7 @@ about: |
   Used to refactor code across different commands.
 ignore:
   flag: true
-  implementation: true
+  code: true
 models:
   # - openrouter/mistral/z-ai/glm-5.4/minimal
   # - openrouter/mistral/z-ai/glm-5.4/high

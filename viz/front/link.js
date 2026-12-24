@@ -35,7 +35,7 @@ export function createLinks(device, particles, links, materials) {
       ...materialColor(material, materialIndex),
       0, 0,
       order,
-      Math.max(a.radius, b.radius),
+      Math.hypot(b.x - a.x, b.y - a.y) / 2,
     ], offset);
 
     indexes[offset + 8] = link.a;
