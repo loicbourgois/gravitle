@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied requirements are compatible. Batch-specific exceptions do not contradict the general CLI rules.
+The supplied requirements are compatible; explicit exceptions for dry runs, ignored commands, and batch limits do not establish contradictions.
 
 # Executive summary
 

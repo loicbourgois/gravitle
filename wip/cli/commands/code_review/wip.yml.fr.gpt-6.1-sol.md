@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied specifications contain no concrete contradictions. The timestamp exception for `g batch` and separate logging rules for `g watch` qualify the general logging requirements.
+The three supplied specifications contain no confirmed contradictions. The `g batch` timestamp rule is an explicit exception to the general terminal logging rule. The command lists are not stated to be exhaustive.
 
 # Executive summary
 

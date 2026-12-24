@@ -1,14 +1,15 @@
 # Reasoning
 
-The Starlight code and documentation agree. Randomized booster-exhaust positions are compatible with the specification’s animation requirement.
+The rendering code and documentation agree. Activated booster exhaust uses randomized positions on each render, consistent with the animation requirement. No concrete contradictions were found.
 
 # Executive summary
 
-No concrete inconsistencies found.
+None.
 
 # Updates
 
 None.
 
 # Status
+
 OK

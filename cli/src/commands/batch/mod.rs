@@ -255,20 +255,7 @@ impl Task {
     }
 
     fn refresh(&mut self, finished: bool) {
-        if !finished {
-            for response in &mut self.responses {
-                let current = fingerprint(&response.path);
-
-                if current.is_some() && current != response.before {
-                    response.mark = fs::read_to_string(&response.path)
-                        .ok()
-                        .and_then(|contents| response_mark(&contents))
-                        .unwrap_or(Mark::Working);
-                }
-            }
-
-            return;
-        }
+        let generating = !finished && self.kind == Kind::Execute;
 
         let oldest_response = self
             .responses
@@ -290,16 +277,30 @@ impl Task {
         }
 
         for response in &mut self.responses {
-            response.mark = match fingerprint(&response.path) {
-                None => Mark::Execute,
-                Some((modified, _)) if newest_input.is_some_and(|input| input > modified) => {
-                    Mark::Refresh
+            let current = fingerprint(&response.path);
+
+            response.mark = if generating && (current.is_none() || current == response.before) {
+                Mark::Working
+            } else {
+                match current {
+                    None => Mark::Execute,
+                    Some((modified, _)) if newest_input.is_some_and(|input| input > modified) => {
+                        Mark::Refresh
+                    }
+                    Some(_) => fs::read_to_string(&response.path)
+                        .ok()
+                        .and_then(|contents| response_mark(&contents))
+                        .unwrap_or(if generating {
+                            Mark::Working
+                        } else {
+                            Mark::Error
+                        }),
                 }
-                Some(_) => fs::read_to_string(&response.path)
-                    .ok()
-                    .and_then(|contents| response_mark(&contents))
-                    .unwrap_or(Mark::Error),
             };
+        }
+
+        if !finished {
+            return;
         }
 
         self.mark = if self
@@ -689,7 +690,15 @@ fn execute_batch(
         }
     }
 
-    dashboard.draw(&render(&tasks, &home, frame, verbose, false), true)?;
+    refresh_tasks(&mut tasks, &home, &config);
+
+    let output = render(&tasks, &home, frame, verbose, false);
+
+    if !output.is_empty() {
+        write_log(log, &output)?;
+    }
+
+    dashboard.draw(&output, true)?;
 
     Ok(selected
         .iter()
@@ -1040,6 +1049,16 @@ fn perform(
     let idle_mark = task.mark;
     let executing = task.kind != Kind::Repair && matches!(task.mark, Mark::Execute | Mark::Refresh);
 
+    let opened_paths: Vec<PathBuf> = if !executing && task.kind != Kind::Repair {
+        task.responses
+            .iter()
+            .filter(|response| response.mark.needs_review())
+            .map(|response| response.path.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+
     let mut command = if executing {
         task.kind = Kind::Execute;
 
@@ -1058,11 +1077,7 @@ fn perform(
             command.arg(&task.path);
         } else {
             task.kind = Kind::Review;
-            command.args(
-                task.responses
-                    .iter()
-                    .filter_map(|response| response.mark.needs_review().then_some(&response.path)),
-            );
+            command.args(&opened_paths);
         }
 
         command
@@ -1108,9 +1123,9 @@ fn perform(
 
     if !status.success() {
         tasks[index].fail(format!("Command exited with {status}"));
-    } else if tasks[index].kind == Kind::Review {
+    } else if !executing {
         for response in &mut tasks[index].responses {
-            if response.mark.needs_review() {
+            if opened_paths.contains(&response.path) {
                 response.opened = true;
             }
         }

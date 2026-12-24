@@ -1,10 +1,10 @@
 # Reasoning
 
-The specification requires behavior close to `starlight/draw_particles` and animated booster exhaust. The reference already varies both exhaust offsets using `Math.random()` whenever activated boosters are drawn, and the documentation describes that behavior. No concrete contradiction is present.
+The animated booster-exhaust requirement is compatible with the reference: both exhaust offsets are recomputed using `Math.random()` on each render, causing the exhaust to change between frames. The Markdown description otherwise matches the JavaScript, and no concrete contradictions are present.
 
 # Executive summary
 
-None.
+No confirmed inconsistencies.
 
 # Updates
 

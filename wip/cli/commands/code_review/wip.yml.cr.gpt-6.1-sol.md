@@ -1,11 +1,13 @@
 # Reasoning
 
-The supplied `g code review` implementation loads implementation files and rules, writes the specified prompt and model-response filenames, and uses UTC-timestamped, per-run command logs. No TODO markers appear in the supplied implementation.
+The supplied review implementation accepts a WIP YAML path, loads implementation files and task rules, and writes the specified `.crp.md` and `.crr.<model_short>.md` outputs. Command logging replaces the previous run’s log and uses UTC timestamps.
+
+No TODO markers or required changes were identified in the supplied review implementation.
 
 # Executive summary
 
-- No changes required for the code-review command.
-- No tests added.
+- Required review inputs and output filenames are implemented.
+- No code changes are necessary.
 
 # Updates
 

@@ -48,12 +48,6 @@ Generated files must not trigger rebuilds:
 ## Logs
 
 
-### `g watch`
-Watch logs should live in $HOME/github.com/loicbourgois/gravitle/cli/logs/watch.log
-We want to keep the last 100 lines only. Most recent at the bottom.
-Each log must be timestamped with a UTC date time.
-
-
 ### Other
 All other CLI commands should forward their logs to files in addition to the terminal.
 each new run totally replace the file

@@ -1,10 +1,10 @@
 # Reasoning
 
-Reviewed the supplied specification for mutually incompatible requirements. No references were supplied for comparison.
+Reviewed the supplied CLI specification for incompatible requirements. No references were supplied.
 
 # Executive summary
 
-No concrete inconsistencies found.
+No concrete contradictions found.
 
 # Updates
 

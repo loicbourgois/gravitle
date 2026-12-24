@@ -184,7 +184,7 @@ example of invalid behaviour:
 
 
 ## render
-in live mode, we should refresh all actions status on each render loop, even the one completed
+in live mode, we should refresh all (limited by batch_max) actions status on each render loop, even the completed ones
 we want the full view updated
 for 10 actions, we should see around 20 lines udpated
 ```

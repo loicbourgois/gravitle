@@ -86,26 +86,69 @@ pub fn call_openrouter(
     prompt: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
     let components: Vec<_> = model.split('/').collect();
-    let ["openrouter", provider, namespace, name, reasoning] = components.as_slice() else {
-        return Err(
-            "Expected openrouter/<provider>/<namespace>/<model>/<reasoning>; \
-             direct provider routing is not supported"
-                .into(),
-        );
-    };
 
     if components
         .iter()
         .any(|component| component.is_empty() || component.trim() != *component)
     {
         return Err(
-            "OpenRouter route components must be nonempty and have no surrounding whitespace"
+            "Model route components must be nonempty and have no surrounding whitespace"
                 .into(),
         );
     }
 
-    let routed_model = format!("{namespace}/{name}");
-    call_openrouter_routed(api_key, provider, &routed_model, reasoning, prompt)
+    match components.as_slice() {
+        ["openrouter", provider, namespace, name, reasoning] => {
+            let routed_model = format!("{namespace}/{name}");
+            call_openrouter_routed(api_key, provider, &routed_model, reasoning, prompt)
+        }
+        ["openai", name, reasoning] => call_openai(name, reasoning, prompt),
+        _ => Err(
+            "Expected openrouter/<provider>/<namespace>/<model>/<reasoning> \
+             or openai/<model>/<reasoning>"
+                .into(),
+        ),
+    }
+}
+
+pub(crate) fn call_openai(
+    model: &str,
+    reasoning: &str,
+    prompt: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let key = std::env::var("OPENAI_API_KEY").map_err(|_| "OPENAI_API_KEY is not set")?;
+
+    if key.trim().is_empty() {
+        return Err("OPENAI_API_KEY is empty".into());
+    }
+
+    let response = reqwest::blocking::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(5 * 60))
+        .build()?
+        .post("https://api.openai.com/v1/chat/completions")
+        .bearer_auth(key.trim())
+        .json(&json!({
+            "model": model,
+            "reasoning_effort": reasoning,
+            "messages": [{"role": "user", "content": prompt}]
+        }))
+        .send()?;
+
+    let status = response.status();
+    let body = response.text()?;
+
+    if !status.is_success() {
+        return Err(format!("OpenAI request failed with {status}: {body}").into());
+    }
+
+    let parsed: serde_json::Value = serde_json::from_str(&body)?;
+    let content = parsed["choices"][0]["message"]["content"]
+        .as_str()
+        .filter(|content| !content.trim().is_empty())
+        .ok_or("OpenAI response is missing nonempty message content")?;
+
+    Ok(content.to_owned())
 }
 
 fn request_openrouter(

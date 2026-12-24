@@ -1,5 +1,5 @@
 use crate::logging::CommandLog;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::{
     collections::HashSet,
     error::Error,
@@ -7,7 +7,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::ExitCode,
-    time::Duration,
 };
 
 enum ResponseStatus {
@@ -102,39 +101,7 @@ impl Model {
             );
         }
 
-        let key = std::env::var("OPENAI_API_KEY").map_err(|_| "OPENAI_API_KEY is not set")?;
-
-        if key.trim().is_empty() {
-            return Err("OPENAI_API_KEY is empty".into());
-        }
-
-        let response = reqwest::blocking::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(5 * 60))
-            .build()?
-            .post("https://api.openai.com/v1/chat/completions")
-            .bearer_auth(key.trim())
-            .json(&json!({
-                "model": self.model,
-                "reasoning_effort": self.reasoning,
-                "messages": [{"role": "user", "content": prompt}]
-            }))
-            .send()?;
-
-        let status = response.status();
-        let body = response.text()?;
-
-        if !status.is_success() {
-            return Err(format!("OpenAI request failed with {status}: {body}").into());
-        }
-
-        let parsed: Value = serde_json::from_str(&body)?;
-        let content = parsed["choices"][0]["message"]["content"]
-            .as_str()
-            .filter(|content| !content.trim().is_empty())
-            .ok_or("OpenAI response is missing nonempty message content")?;
-
-        Ok(content.to_owned())
+        crate::openrouter::call_openai(&self.model, &self.reasoning, prompt)
     }
 }
 

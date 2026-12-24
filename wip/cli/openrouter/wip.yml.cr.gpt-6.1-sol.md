@@ -1,16 +1,13 @@
 # Reasoning
 
-The supplied routing code matches the specifications:
-- OpenRouter requests explicitly select the provider and disable fallbacks.
-- Model namespace and reasoning effort are preserved.
-- The read-only review command supports direct OpenAI routing.
-- The CLI uses Rust edition 2024.
+The supplied routing implementation matches the specified route formats, preserves provider/model/reasoning, and disables OpenRouter provider fallbacks. Direct OpenAI requests are supported. Cargo uses Rust edition 2024.
 
-No TODOs appear in the supplied implementation, and no routing changes are needed.
+No TODOs or specification violations were found in the supplied implementation.
 
 # Executive summary
 
-- No implementation updates required.
+- No changes required.
+- No tests added or run.
 
 # Updates
 

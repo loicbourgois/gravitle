@@ -1,10 +1,10 @@
 # Reasoning
 
-No concrete contradictions were found. The apparent overlaps are explicitly reconciled: `g batch` is exempt from terminal timestamps, dry-run uses 🔄 while active commands use the braille spinner, and the reference’s `ignore` settings control which commands are skipped.
+The supplied specifications are compatible. The batch-specific exceptions for timestamps, dry-run spinners, ignored commands, and `batch_max` are stated explicitly. The reference’s `ignore.code` and `ignore.refactor` settings are permitted by the batch specification rather than contradictory to it.
 
 # Executive summary
 
-None.
+No confirmed inconsistencies.
 
 # Updates
 

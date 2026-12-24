@@ -93,6 +93,30 @@ fn acquire_log_lock(path: &Path) -> io::Result<File> {
     Ok(lock)
 }
 
+pub(crate) fn reset_command_logs(names: &[&str]) -> io::Result<()> {
+    if env::var_os(OUTPUT_DELEGATED_ENV).as_deref() == Some(std::ffi::OsStr::new("1")) {
+        return Ok(());
+    }
+
+    let home = env::var_os("HOME").ok_or_else(|| io::Error::other("HOME is not set"))?;
+    let directory = PathBuf::from(home).join("github.com/loicbourgois/gravitle/cli/logs");
+
+    fs::create_dir_all(&directory)?;
+
+    for name in names {
+        let path = directory.join(name);
+        let _lock = acquire_log_lock(&path.with_extension("lock"))?;
+
+        OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(path)?;
+    }
+
+    Ok(())
+}
+
 impl CommandLog {
     pub fn open(command: &str) -> io::Result<Self> {
         let home = env::var_os("HOME")
@@ -338,10 +362,20 @@ fn write_output(
     for name in destinations.into_iter().flatten() {
         let path = directory.join(name);
         let _lock = acquire_log_lock(&path.with_extension("lock"))?;
-        let mut lines = read_log_lines(&path, home)?;
 
-        lines.extend(output.lines().map(str::to_owned));
-        write_log_lines(&path, lines)?;
+        if matches!(name, "cli.log" | "terminal.log") {
+            let mut lines = read_log_lines(&path, home)?;
+            lines.extend(output.lines().map(str::to_owned));
+            write_log_lines(&path, lines)?;
+        } else {
+            let mut file = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)?;
+
+            file.write_all(output.as_bytes())?;
+            file.flush()?;
+        }
     }
 
     terminal.write_all(output.as_bytes())?;

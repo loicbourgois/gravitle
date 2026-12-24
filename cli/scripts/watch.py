@@ -211,12 +211,9 @@ def watch(lock_fd):
     try:
         previous = snapshot()
 
-        if os.environ.pop("GRAVITLE_WATCH_PREPARED", None) == "1":
-            log_message("👀 watching ...")
-        else:
-            format_()
-            lint()
-            install()
+        format_()
+        lint()
+        install()
 
         while True:
             time.sleep(0.5)
@@ -269,9 +266,9 @@ def start(lock):
         print("Gravitle CLI watch is already active.")
         return 0
 
-    # Prepare the destination before reporting a successful start.
+    # Replace the previous session's log before starting the worker.
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    LOG_PATH.touch(exist_ok=True)
+    LOG_PATH.write_text("", encoding="utf-8")
 
     process = subprocess.Popen(
         [

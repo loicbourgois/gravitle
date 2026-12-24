@@ -46,15 +46,15 @@ implementation:
   # - file://./../../../gravitle/viz/front/index.css
   # - file://./../../../gravitle/viz/front/index.html
   # - file://./../../../gravitle/viz/front/index.js
-  # - file://./../../../gravitle/viz/front/blueprint_transformer.js
+  - file://./../../../gravitle/viz/front/blueprint_transformer.js
   # - file://./../../../gravitle/viz/front/link.js
   # - file://./../../../gravitle/viz/front/link.wgsl
   # - file://./../../../gravitle/viz/front/main.wgsl
-  # - file://./../../../gravitle/viz/front/particle.js
-  # - file://./../../../gravitle/viz/front/particle.wgsl
+  - file://./../../../gravitle/viz/front/particle.js
+  - file://./../../../gravitle/viz/front/particle.wgsl
   # - file://./../../../gravitle/viz/front/config.yml
   # - file://./../../../gravitle/viz/front/debug.wgsl
-  # - file://./../../../gravitle/viz/front/graphics.js
+  - file://./../../../gravitle/viz/front/graphics.js
   # - file://./../../../gravitle/viz/front/editor.js
   
   # - file://./../../../gravitle/viz/server/main.py

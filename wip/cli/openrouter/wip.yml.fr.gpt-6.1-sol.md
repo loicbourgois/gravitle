@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied implementation supports all specified model-route formats. No concrete conflict with the other supplied CLI requirements is established.
+The supplied model-route parser matches all three specified route formats. The remaining excerpts establish no concrete contradiction; behavior delegated to unprovided helpers cannot be inferred.
 
 # Executive summary
 

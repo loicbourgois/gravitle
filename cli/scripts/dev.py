@@ -293,7 +293,12 @@ def start_worker():
 
         process = subprocess.Popen(
             [
-                sys.executable,
+                "uv",
+                "run",
+                "--no-project",
+                "--with",
+                "pyyaml",
+                "python",
                 "-u",
                 str(Path(__file__).resolve()),
                 "--worker-fd",
@@ -399,7 +404,6 @@ def main():
             pid = start_worker()
             watch_env = os.environ.copy()
             watch_env[EVENT_FIFO_ENV] = str(EVENT_FIFO)
-            watch_env["GRAVITLE_WATCH_PREPARED"] = "1"
             run_checked(["zsh", str(WATCH_SCRIPT), "start"], env=watch_env)
         except BaseException:
             # Preserve the original failure while attempting all cleanup.

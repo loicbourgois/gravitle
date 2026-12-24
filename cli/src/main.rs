@@ -143,7 +143,7 @@ impl TestSuite {
     }
 }
 
-#[derive(Clone, ValueEnum)]
+#[derive(Clone, Copy, ValueEnum)]
 enum CompletionShell {
     Bash,
     Zsh,
@@ -192,7 +192,26 @@ fn get_invocation(cli: &Cli, command_name: &str) -> String {
     }
 }
 
+fn report_command_failure(message: &str, log_name: &str) {
+    if logging::forward_command_output_to(
+        io::Cursor::new(format!("{message}\n")),
+        log_name,
+    )
+    .is_err()
+    {
+        logging::record(message);
+        eprintln!("{}", logging::CommandLog::timestamped_message(message));
+    }
+}
+
 fn main() -> ExitCode {
+    if let Err(error) = logging::reset_command_logs(&["cli.log"]) {
+        let message = format!("Failed to initialize CLI logs: {error}");
+        logging::record(&message);
+        eprintln!("{}", logging::CommandLog::timestamped_message(&message));
+        return ExitCode::FAILURE;
+    }
+
     let cli = Cli::try_parse().unwrap_or_else(|error| {
         logging::record(&error.to_string());
         error.exit()
@@ -218,6 +237,26 @@ fn main() -> ExitCode {
         Commands::Wip { .. } => "wip status",
     };
 
+    let output_logs: &[&str] = match &cli.command {
+        Commands::Front => &["front.log"],
+        Commands::Up
+        | Commands::Format
+        | Commands::Test { .. }
+        | Commands::Todo { .. }
+        | Commands::Dev
+        | Commands::Completions { .. } => &["terminal.log"],
+        _ => &[],
+    };
+
+    if !output_logs.is_empty() {
+        if let Err(error) = logging::reset_command_logs(output_logs) {
+            let message = format!("Failed to initialize command output logs: {error}");
+            logging::record(&message);
+            eprintln!("{}", logging::CommandLog::timestamped_message(&message));
+            return ExitCode::FAILURE;
+        }
+    }
+
     let invocation = get_invocation(&cli, command_name);
 
     logging::record(&format!("Started {invocation}"));
@@ -229,15 +268,7 @@ fn main() -> ExitCode {
             reverse,
             all,
         } => commands::batch::run(dry_run, verbose, reverse, all),
-        Commands::Completions { shell } => {
-            let shell = match shell {
-                CompletionShell::Bash => Shell::Bash,
-                CompletionShell::Zsh => Shell::Zsh,
-                CompletionShell::Fish => Shell::Fish,
-            };
-            generate(shell, &mut Cli::command(), "g", &mut std::io::stdout());
-            ExitCode::SUCCESS
-        }
+        Commands::Completions { shell } => run_completions(shell),
         Commands::Dev => run_dev(),
         Commands::Flag { path } => commands::flag::run(&path),
         Commands::Todo { spec_file } => run_todo(&spec_file),
@@ -277,11 +308,44 @@ fn run_todo(spec_file: &str) -> ExitCode {
     match commands::todo::todo(spec_file) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let message = format!("Todo failed: {error}");
-            logging::record(&message);
-            if logging::command_message(&message).is_err() {
-                eprintln!("{message}");
-            }
+            report_command_failure(&format!("Todo failed: {error}"), "terminal.log");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_completions(shell: CompletionShell) -> ExitCode {
+    use std::io::Write;
+
+    let shell = match shell {
+        CompletionShell::Bash => Shell::Bash,
+        CompletionShell::Zsh => Shell::Zsh,
+        CompletionShell::Fish => Shell::Fish,
+    };
+
+    let mut output = Vec::new();
+    generate(shell, &mut Cli::command(), "g", &mut output);
+
+    let result = (|| -> Result<(), Box<dyn std::error::Error>> {
+        let mut log = logging::open_command_log_file("completions")?;
+        log.write_all(&output)?;
+        log.flush()?;
+
+        let stdout = io::stdout();
+        let mut terminal = stdout.lock();
+        terminal.write_all(&output)?;
+        terminal.flush()?;
+
+        Ok(())
+    })();
+
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            report_command_failure(
+                &format!("Failed to write or log shell completions: {error}"),
+                "terminal.log",
+            );
             ExitCode::FAILURE
         }
     }
@@ -303,7 +367,7 @@ fn format_command(cli_dir: &std::path::Path) -> Command {
 
 fn run_format() -> ExitCode {
     let Some(home) = env::var_os("HOME") else {
-        eprintln!("Cannot format CLI: HOME is not set");
+        report_command_failure("Cannot format CLI: HOME is not set", "terminal.log");
         return ExitCode::FAILURE;
     };
 
@@ -315,9 +379,10 @@ fn run_format() -> ExitCode {
             exit_code_from_status(status)
         }
         Err(error) => {
-            let message = format!("Failed to run or log cargo fmt: {error}");
-            logging::record(&message);
-            eprintln!("{message}");
+            report_command_failure(
+                &format!("Failed to run or log cargo fmt: {error}"),
+                "terminal.log",
+            );
             ExitCode::FAILURE
         }
     }
@@ -329,20 +394,20 @@ fn run_project_command(
     relative_path: &str,
     args: &[&str],
 ) -> ExitCode {
+    let log_name = if relative_path == "scripts/front.sh" {
+        "front.log"
+    } else {
+        "terminal.log"
+    };
+
     let Some(home) = env::var_os("HOME") else {
-        eprintln!("HOME is not set");
+        report_command_failure("HOME is not set", log_name);
         return ExitCode::FAILURE;
     };
     let project_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle");
     let path = project_dir.join(relative_path);
 
     let mut command = project_command(&project_dir, program, prefix_args, relative_path, args);
-
-    let log_name = if relative_path == "scripts/front.sh" {
-        "front.log"
-    } else {
-        "terminal.log"
-    };
 
     match run_logged_command_to(&mut command, log_name) {
         Ok(status) => {
@@ -353,12 +418,13 @@ fn run_project_command(
             exit_code_from_status(status)
         }
         Err(error) => {
-            let message = format!(
-                "Failed to run or log {program} for {}: {error}",
-                logging::display_path(&path)
+            report_command_failure(
+                &format!(
+                    "Failed to run or log {program} for {}: {error}",
+                    logging::display_path(&path)
+                ),
+                log_name,
             );
-            logging::record(&message);
-            eprintln!("{message}");
             ExitCode::FAILURE
         }
     }
@@ -405,9 +471,7 @@ fn test_commands(cli_dir: &std::path::Path, suite: TestSuite) -> Vec<Command> {
 
 fn run_tests(suite: TestSuite) -> ExitCode {
     let Some(home) = env::var_os("HOME") else {
-        let message = "Cannot run tests: HOME is not set";
-        logging::record(message);
-        eprintln!("{message}");
+        report_command_failure("Cannot run tests: HOME is not set", "terminal.log");
         return ExitCode::FAILURE;
     };
 
@@ -425,9 +489,10 @@ fn run_tests(suite: TestSuite) -> ExitCode {
                 }
             }
             Err(error) => {
-                let message = format!("Failed to run or log {program} tests: {error}");
-                logging::record(&message);
-                eprintln!("{message}");
+                report_command_failure(
+                    &format!("Failed to run or log {program} tests: {error}"),
+                    "terminal.log",
+                );
                 succeeded = false;
             }
         }
@@ -494,7 +559,10 @@ fn run_logged_command_to(command: &mut Command, log_name: &str) -> io::Result<Ex
 
 fn run_dev() -> ExitCode {
     let Some(home) = env::var_os("HOME") else {
-        eprintln!("Cannot run development services: HOME is not set");
+        report_command_failure(
+            "Cannot run development services: HOME is not set",
+            "terminal.log",
+        );
         return ExitCode::FAILURE;
     };
 
@@ -513,9 +581,10 @@ fn run_dev() -> ExitCode {
     match command.status() {
         Ok(status) => exit_code_from_status(status),
         Err(error) => {
-            let message = format!("Failed to run development services: {error}");
-            logging::record(&message);
-            eprintln!("{message}");
+            report_command_failure(
+                &format!("Failed to run development services: {error}"),
+                "terminal.log",
+            );
             ExitCode::FAILURE
         }
     }
