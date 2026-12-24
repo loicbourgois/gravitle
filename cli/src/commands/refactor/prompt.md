@@ -1,16 +1,14 @@
 # Context
 
-Refactor the supplied implementation only where removing substantial code duplication would clearly improve maintainability.
-Prioritize repeated workflows or nontrivial logic that would otherwise need to be changed in multiple places.
-Leave small similarities and intentional differences alone.
-If the code is already maintainable, make no changes and briefly explain why.
+Clean up the supplied implementation to improve readability and maintainability.
+Make only justified, behavior-preserving changes.
+If no cleanup is needed, make no changes and briefly explain why.
 
 - Preserve existing behavior and public interfaces. Extract shared logic only when doing so makes the code easier to understand and maintain.
 - Review the remaining refactoring TODOs. Address those that fit this scope, and briefly explain why any others were left unresolved.
 - Limit proposed changes to the supplied implementation files. Do not introduce unrelated features, speculative optimizations, or tests unless explicitly requested.
-- Treat supplied logs as read-only evidence of what was observed. Do not edit them or treat them as proof of behavior they do not cover.
 
-Summarize the concrete changes and why they improve maintainability. Distinguish what the logs show, what you inferred from code inspection, and what you verified by running the code, if anything.
+Summarize the concrete changes and why they improve maintainability. State what, if anything, you verified by running the code.
 
 Only write actual changes, with enough context to apply them.
 Give complete functions, not fragments.
@@ -41,7 +39,7 @@ Always end with `# Status` followed by exactly one of:
 # Updates
 
 
-## <file://...>
+## file://...
 
 
 ### <change>
@@ -56,10 +54,6 @@ Always end with `# Status` followed by exactly one of:
 # Implementation
 
 {files_implementation}
-
-# Logs
-
-{files_logs}
 
 # Specific rules
 

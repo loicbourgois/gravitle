@@ -29,6 +29,21 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Run prioritized WIP actions, subject to the configured batch limit.
+    Batch {
+        /// Print the final overview without executing commands or opening files.
+        #[arg(short = 'd', long)]
+        dry_run: bool,
+        /// Include newer inputs; repeat to include OK commands and unchanged inputs.
+        #[arg(short = 'v', long, action = clap::ArgAction::Count)]
+        verbose: u8,
+        /// Show highest-priority actions last without changing execution order.
+        #[arg(short = 'r')]
+        reverse: bool,
+        /// Bypass `batch_max` and process/show all commands at the selected verbosity.
+        #[arg(short = 'a')]
+        all: bool,
+    },
     /// Generate implementation responses or review implementation.
     #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
     Code {
@@ -77,6 +92,21 @@ enum Commands {
     },
     /// Run the project's scripts/up.sh.
     Up,
+    /// Inspect work-in-progress files.
+    Wip {
+        #[command(subcommand)]
+        command: WipCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum WipCommand {
+    /// Show WIP actions, with highest-priority actions last.
+    Status {
+        /// Include OK actions and unchanged inputs.
+        #[arg(short = 'v', long)]
+        verbose: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -120,10 +150,56 @@ enum CompletionShell {
     Fish,
 }
 
+fn get_invocation(cli: &Cli, command_name: &str) -> String {
+    match &cli.command {
+        Commands::Batch {
+            dry_run,
+            verbose,
+            reverse,
+            all,
+        } => {
+            let mut invocation = "g batch".to_owned();
+
+            if *dry_run {
+                invocation.push_str(" --dry-run");
+            }
+
+            if *verbose > 0 {
+                invocation.push_str(&format!(" -{}", "v".repeat(usize::from(*verbose))));
+            }
+
+            if *reverse {
+                invocation.push_str(" -r");
+            }
+
+            if *all {
+                invocation.push_str(" -a");
+            }
+
+            invocation
+        }
+        Commands::Test { suite } => format!("g test {}", suite.as_str()),
+        Commands::Wip {
+            command: WipCommand::Status { verbose },
+        } => {
+            if *verbose {
+                "g wip status --verbose".to_owned()
+            } else {
+                "g wip status".to_owned()
+            }
+        }
+        _ => format!("g {command_name}"),
+    }
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = Cli::try_parse().unwrap_or_else(|error| {
+        logging::record(&error.to_string());
+        error.exit()
+    });
 
     let command_name = match &cli.command {
+        Commands::Batch { .. } => "batch",
         Commands::Up => "up",
         Commands::Code {
             command: Some(CodeCommand::Review { .. }),
@@ -139,15 +215,20 @@ fn main() -> ExitCode {
         Commands::Dev => "dev",
         Commands::Todo { .. } => "todo",
         Commands::Completions { .. } => "completions",
+        Commands::Wip { .. } => "wip status",
     };
-    let invocation = match &cli.command {
-        Commands::Test { suite } => format!("g test {}", suite.as_str()),
-        _ => format!("g {command_name}"),
-    };
+
+    let invocation = get_invocation(&cli, command_name);
 
     logging::record(&format!("Started {invocation}"));
 
     let result = match cli.command {
+        Commands::Batch {
+            dry_run,
+            verbose,
+            reverse,
+            all,
+        } => commands::batch::run(dry_run, verbose, reverse, all),
         Commands::Completions { shell } => {
             let shell = match shell {
                 CompletionShell::Bash => Shell::Bash,
@@ -171,6 +252,9 @@ fn main() -> ExitCode {
         },
         Commands::Format => run_format(),
         Commands::Test { suite } => run_tests(suite),
+        Commands::Wip {
+            command: WipCommand::Status { verbose },
+        } => commands::status::run(verbose),
     };
 
     logging::record(&format!(
@@ -228,7 +312,7 @@ fn run_format() -> ExitCode {
     match run_logged_command(&mut format_command(&cli_dir)) {
         Ok(status) => {
             logging::record(&format!("cargo fmt exited with {status}"));
-            ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8)
+            exit_code_from_status(status)
         }
         Err(error) => {
             let message = format!("Failed to run or log cargo fmt: {error}");
@@ -264,14 +348,14 @@ fn run_project_command(
         Ok(status) => {
             logging::record(&format!(
                 "{program} for {} exited with {status}",
-                path.display()
+                logging::display_path(&path)
             ));
-            ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8)
+            exit_code_from_status(status)
         }
         Err(error) => {
             let message = format!(
                 "Failed to run or log {program} for {}: {error}",
-                path.display()
+                logging::display_path(&path)
             );
             logging::record(&message);
             eprintln!("{message}");
@@ -379,7 +463,6 @@ fn project_command(
 fn run_logged_command_to(command: &mut Command, log_name: &str) -> io::Result<ExitStatus> {
     let mut child = command
         .env(logging::OUTPUT_DELEGATED_ENV, "1")
-        .stdin(Stdio::inherit())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
@@ -417,22 +500,27 @@ fn run_dev() -> ExitCode {
 
     let project_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle");
 
-    let result = Command::new("uv")
-        .args(["run", "--no-project", "python", "-u"])
+    let mut command = Command::new("uv");
+    command
+        .args(["run", "--no-project", "--with", "pyyaml", "python", "-u"])
         .arg(project_dir.join("cli/scripts/dev.py"))
         .current_dir(&project_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
+        .stderr(Stdio::inherit());
 
-    match result {
-        Ok(status) => ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8),
+    // Wait for initialization, not for the detached log worker's output.
+    match command.status() {
+        Ok(status) => exit_code_from_status(status),
         Err(error) => {
-            let message = format!("Failed to start development services: {error}");
+            let message = format!("Failed to run development services: {error}");
             logging::record(&message);
             eprintln!("{message}");
             ExitCode::FAILURE
         }
     }
+}
+
+fn exit_code_from_status(status: ExitStatus) -> ExitCode {
+    ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8)
 }

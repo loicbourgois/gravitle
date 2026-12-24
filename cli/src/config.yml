@@ -1,0 +1,32 @@
+batch_max: 10
+commands:
+  - command: flag
+    prompt: .fp.md
+    response: .fr.
+    inputs:
+      - references
+      - specifications
+      - rules
+  - command: code
+    prompt: .cp.md
+    response: .cr.
+    inputs:
+      - references
+      - specifications
+      - implementation
+      - logs
+      - rules
+  - command: code review
+    prompt: .crp.md
+    response: .crr.
+    inputs:
+      - implementation
+  - command: refactor
+    prompt: .rfp.md
+    response: .rfr.
+    inputs:
+      - implementation
+      - rules
+log_lines_in_file:
+  docker_moonlighter_watch: 100
+  docker_front: 100

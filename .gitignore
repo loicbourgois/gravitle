@@ -37,3 +37,5 @@ cli/logs
 logs
 
 **/wip.yml.*p.md
+
+viz/server/__pycache__

@@ -4,29 +4,25 @@ use std::collections::BTreeSet;
 
 pub fn generate(world: &mut World) {
     for particle in &mut world.particles {
-        let eq = particle.electricity_q + particle.electricity_qd;
-        match (particle.kind, eq > 0) {
-            // pump with energy available
-            (Kind::Pump, true) => {
+        let electricity = particle.electricity_q + particle.electricity_qd;
+        let dust = particle.moon_q + particle.moon_qd;
+
+        match (particle.kind, electricity > 0) {
+            (Kind::Pump, true) if dust < particle.moon_c => {
                 particle.electricity_qd -= 1;
-                particle.pressure_qn = particle.pressure_q - 1;
-                particle.pressure_qn = particle.pressure_qn.max(particle.pressure_c);
+                particle.pressure_qn =
+                    (particle.pressure_q - 1).max(particle.pressure_c);
             }
-            // pump without energy available
-            (Kind::Pump, false) => {
-                particle.pressure_qn = particle.pressure_q + 1;
-                particle.pressure_qn = particle.pressure_qn.min(0);
+            (Kind::Pump, _) => {
+                particle.pressure_qn = (particle.pressure_q + 1).min(0);
             }
-            // blower with energy available
             (Kind::Blower, true) => {
                 particle.electricity_qd -= 1;
-                particle.pressure_qn = particle.pressure_q + 1;
-                particle.pressure_qn = particle.pressure_qn.min(particle.pressure_c);
+                particle.pressure_qn =
+                    (particle.pressure_q + 1).min(particle.pressure_c);
             }
-            // blower without energy available
             (Kind::Blower, false) => {
-                particle.pressure_qn = particle.pressure_q - 1;
-                particle.pressure_qn = particle.pressure_qn.max(0);
+                particle.pressure_qn = (particle.pressure_q - 1).max(0);
             }
             _ => {}
         }

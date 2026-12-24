@@ -1,13 +1,14 @@
 #[cfg(test)]
 mod tests;
 
+use crate::logging::{self, display_path};
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
     error::Error,
     ffi::OsString,
     fs::{self, File},
-    io::{self, Write},
+    io,
     path::{Path, PathBuf},
     process::ExitCode,
     time::Duration,
@@ -50,13 +51,18 @@ impl ResponseStatus {
         }
     }
 
-    fn symbol(&self) -> &'static str {
-        match self {
+    fn symbol(&self) -> String {
+        let symbol = match self {
             Self::Error => "❌",
             Self::MissingContext => "⚠️",
             Self::Review => "👀",
             Self::Ok => "✅",
-        }
+        };
+
+        let width = unicode_width::UnicodeWidthStr::width(symbol);
+        let padding = " ".repeat(2usize.saturating_sub(width));
+
+        format!("{symbol}{padding}")
     }
 }
 
@@ -146,6 +152,18 @@ struct CommandLog {
     file: File,
 }
 
+impl CommandLog {
+    fn open() -> Result<Self> {
+        Ok(Self {
+            file: logging::open_command_log_file("code")?,
+        })
+    }
+
+    fn message(&mut self, message: &str) -> io::Result<()> {
+        logging::write_command_log_message(&mut self.file, message)
+    }
+}
+
 fn render_prompt(template: &str, replacements: &[(&str, &str)]) -> String {
     let mut rendered = String::new();
     let mut remaining = template;
@@ -170,49 +188,16 @@ fn render_prompt(template: &str, replacements: &[(&str, &str)]) -> String {
     rendered
 }
 
-impl CommandLog {
-    fn open() -> Result<Self> {
-        let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-        let path =
-            PathBuf::from(home).join("github.com/loicbourgois/gravitle/logs/commands/code.log");
-
-        fs::create_dir_all(path.parent().ok_or("Invalid command log path")?)?;
-
-        Ok(Self {
-            file: File::create(path)?,
-        })
-    }
-
-    fn message(&mut self, message: &str) -> io::Result<()> {
-        let message = timestamped_message(message);
-        let disk_message = std::env::var_os("HOME")
-            .map(|home| {
-                let home = home.to_string_lossy();
-                let home = home.trim_end_matches('/');
-
-                if home.is_empty() {
-                    message.clone()
-                } else {
-                    message.replace(home, "~")
-                }
-            })
-            .unwrap_or_else(|| message.clone());
-
-        writeln!(self.file, "{disk_message}")?;
-        self.file.flush()?;
-
-        let stdout = io::stdout();
-        writeln!(stdout.lock(), "{message}")
-    }
-}
-
 pub fn run(path: &str) -> ExitCode {
     let mut log = match CommandLog::open() {
         Ok(log) => log,
         Err(error) => {
             eprintln!(
                 "{}",
-                timestamped_message(&format!("[ end ] failure: {error}"))
+                timestamped_message(&format!(
+                    "[ end ] {} failure: {error}",
+                    ResponseStatus::Error.symbol()
+                ))
             );
             return ExitCode::FAILURE;
         }
@@ -221,7 +206,10 @@ pub fn run(path: &str) -> ExitCode {
     match generate(Path::new(path), &mut log) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let message = format!("[ end ] failure: {error}");
+            let message = format!(
+                "[ end ] {} failure: {error}",
+                ResponseStatus::Error.symbol()
+            );
             if log.message(&message).is_err() {
                 eprintln!("{}", timestamped_message(&message));
             }
@@ -239,21 +227,20 @@ fn strings(document: &Value, field: &str, required: bool) -> Result<Vec<String>>
         };
     };
 
-    value
+    let values = value
         .as_array()
-        .ok_or_else(|| format!("{field} must be a list").into())
-        .and_then(|values| {
-            values
-                .iter()
-                .map(|value| {
-                    value
-                        .as_str()
-                        .filter(|value| !value.trim().is_empty())
-                        .map(str::to_owned)
-                        .ok_or_else(|| format!("{field} entries must be nonempty strings").into())
-                })
-                .collect()
+        .ok_or_else(|| format!("{field} must be a list"))?;
+
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned)
+                .ok_or_else(|| format!("{field} entries must be nonempty strings").into())
         })
+        .collect()
 }
 
 fn appended_path(path: &Path, suffix: &str) -> PathBuf {
@@ -344,10 +331,37 @@ fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
     fs::write(&prompt_path, &prompt)?;
     log.message(&format!("[ wip ] writing {}", display_path(&prompt_path)))?;
 
+    generate_responses(path, &models, &prompt, log)?;
+
+    log.message("[ end ] success")?;
+    Ok(())
+}
+
+fn generate_response(
+    path: &Path,
+    model: &Model,
+    prompt: &str,
+) -> std::result::Result<(PathBuf, ResponseStatus), String> {
+    let response = model.call(prompt).map_err(|error| error.to_string())?;
+    let status = ResponseStatus::parse(&response);
+    let response_path = appended_path(path, &format!(".cr.{}.md", model.short_name()));
+
+    fs::write(&response_path, response)
+        .map_err(|error| format!("Could not write {}: {error}", display_path(&response_path)))?;
+
+    Ok((response_path, status))
+}
+
+fn generate_responses(
+    path: &Path,
+    models: &[Model],
+    prompt: &str,
+    log: &mut CommandLog,
+) -> Result<()> {
     std::thread::scope(|scope| -> Result<()> {
         let mut workers = Vec::with_capacity(models.len());
 
-        for model in &models {
+        for model in models {
             let route = format!("{}/{}/{}", model.provider, model.model, model.reasoning);
             let route = match &model.router {
                 Some(router) => format!("{router}/{route}"),
@@ -356,19 +370,7 @@ fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
 
             log.message(&format!("[ wip ] asking {route}"))?;
 
-            let prompt = &prompt;
-            let worker = scope.spawn(move || {
-                let response = model.call(prompt).map_err(|error| error.to_string())?;
-                let status = ResponseStatus::parse(&response);
-                let response_path = appended_path(path, &format!(".cr.{}.md", model.short_name()));
-
-                fs::write(&response_path, response).map_err(|error| {
-                    format!("Could not write {}: {error}", display_path(&response_path))
-                })?;
-
-                Ok::<(PathBuf, ResponseStatus), String>((response_path, status))
-            });
-
+            let worker = scope.spawn(move || generate_response(path, model, prompt));
             workers.push((model, worker));
         }
 
@@ -394,7 +396,12 @@ fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
                     }
                 }
                 Err(error) => {
-                    failures.push(format!("{}: {error}", model.short_name()));
+                    let failure = format!("{}: {error}", model.short_name());
+                    log.message(&format!(
+                        "[ wip ] {} {failure}",
+                        ResponseStatus::Error.symbol()
+                    ))?;
+                    failures.push(failure);
                 }
             }
         }
@@ -404,32 +411,13 @@ fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
         } else {
             Err(failures.join("\n").into())
         }
-    })?;
-
-    log.message("[ end ] success")?;
-    Ok(())
+    })
 }
 
 fn timestamped_message(message: &str) -> String {
-    let timestamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
-
-    message
-        .split('\n')
-        .map(|line| format!("[{timestamp}] {line}"))
-        .collect::<Vec<_>>()
-        .join("\n")
+    logging::CommandLog::timestamped_message(message)
 }
 
 fn input_path(base: &Path, input: &str) -> PathBuf {
     base.join(input.strip_prefix("file://").unwrap_or(input))
-}
-
-fn display_path(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME") {
-        if let Ok(relative) = path.strip_prefix(Path::new(&home)) {
-            return format!("~/{}", relative.display());
-        }
-    }
-
-    path.display().to_string()
 }

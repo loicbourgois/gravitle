@@ -16,7 +16,6 @@ Python should be invoqued via uv.
     - python:   discovers *_test.py in cli/scripts via uv
     - rust:     runs cargo test using cli/Cargo.toml
 - up:       runs $HOME/github.com/loicbourgois/gravitle/scripts/up.sh
-- watch:    runs $HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh
 - dev:      starts development services and CLI watching in the background
 
 
@@ -47,16 +46,17 @@ Generated files must not trigger rebuilds:
 
 
 ## Logs
+
+
+### `g watch`
 Watch logs should live in $HOME/github.com/loicbourgois/gravitle/cli/logs/watch.log
 We want to keep the last 100 lines only. Most recent at the bottom.
 Each log must be timestamped with a UTC date time.
 
-CLI logs go to $HOME/github.com/loicbourgois/gravitle/cli/logs/cli.log
-Same, 100 lines only.
 
-All CLI commands should forward their logs to files in addition to the terminal.
-
-g front logs should live in logs/front.log, not logs/terminal.log
+### Other
+All other CLI commands should forward their logs to files in addition to the terminal.
+each new run totally replace the file
 
 
 ## Readme
@@ -73,7 +73,7 @@ commands.yml should contain the list of all g commands, with a short explanation
 
 
 ## Paths
-In logs, all paths should be formatted starting with a `~`, eg ~/github.com/loicbourgois/gravitle/README.md.
+In logs, absolute paths should be formatted starting with a `~`, eg ~/github.com/loicbourgois/gravitle/README.md.
 
 
 ## Tests

@@ -22,21 +22,22 @@ pub fn launch(world: &mut World) {
     }
 }
 
+/// SolidMoon movement
+/// Movement happens in two steps:
+/// 1. Calculate deltas (solidmoon_qd) for all particles
+/// 2. Apply the deltas to the actual quantities (solidmoon_q)
+///
+/// Valid transitions:
+/// - Press -> Conveyor
+/// - Conveyor -> Launcher
+/// Movement only happens if:
+/// - Source has solidmoon (source_q > 0)
+/// - Destination has capacity (dest_q < dest_c)
 pub fn move_(world: &mut World, pairs: &BTreeSet<(usize, usize)>) {
-    // SolidMoon movement
-    // Movement happens in two steps:
-    // 1. Calculate deltas (solidmoon_qd) for all particles
-    // 2. Apply the deltas to the actual quantities (solidmoon_q)
-    //
-    // Valid transitions:
-    // - Press -> Conveyor
-    // - Conveyor -> Launcher
-    // Movement only happens if:
-    // - Source has solidmoon (source_q > 0)
-    // - Destination has capacity (dest_q < dest_c)
     for p in &mut world.particles {
         p.solidmoon_qd = 0;
     }
+
     for (a, b) in pairs {
         let source = &world.particles[*a];
         let dest = &world.particles[*b];
@@ -46,24 +47,24 @@ pub fn move_(world: &mut World, pairs: &BTreeSet<(usize, usize)>) {
             (source.kind, dest.kind),
             (Kind::Press, Kind::Conveyor) | (Kind::Conveyor, Kind::Launcher)
         );
-            // is not a valid source->dest pair 
-        if  !valid_source_dest 
-            // source is empty
-            || source.solidmoon_q <= 0 
-            // dest is full
-            || dest_q >= dest_c 
-            // press is not ready
-            || (source.kind == Kind::Press && source.state != State::ReadyFull )
-            // 
-            || (source.kind == Kind::Conveyor && source.state != State::ReadyEnd )
-            // 
-            || (dest.kind == Kind::Conveyor && dest.state != State::ReadyStart )
+
+        if !valid_source_dest
+            // Only transfer stock present at the start of the tick.
+            || source.solidmoon_q <= 0
+            // Do not transfer stock already reserved for another destination.
+            || source.solidmoon_q + source.solidmoon_qd <= 0
+            || dest_q >= dest_c
+            || (source.kind == Kind::Press && source.state != State::ReadyFull)
+            || (source.kind == Kind::Conveyor && source.state != State::ReadyEnd)
+            || (dest.kind == Kind::Conveyor && dest.state != State::ReadyStart)
         {
             continue;
         }
+
         world.particles[*a].solidmoon_qd -= 1;
         world.particles[*b].solidmoon_qd += 1;
     }
+
     for p in &mut world.particles {
         p.solidmoon_q += p.solidmoon_qd;
     }

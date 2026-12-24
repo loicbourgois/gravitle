@@ -1,0 +1,31 @@
+commands:
+  - g batch
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  - openrouter/mistral/mistralai/mistral-5-flash/high
+  - openrouter/mistral/z-ai/glm-5.4/high
+  - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+  # - deepseek/deepseek-v4.1-flash-1214
+references:
+  - file://./../../../../../gravitle/wip/cli/transverse/dev_commands/wip.yml
+specifications:
+  - file://./../../../../../gravitle/specifications/cli/commands/batch/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/README.md
+  - file://./../../../../../gravitle/specifications/cli/README.md
+implementation:
+  - file://./../../../../../gravitle/cli/src/commands/batch/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/batch/config.yml
+  - file://./../../../../../gravitle/cli/src/commands/mod.rs
+  - file://./../../../../../gravitle/cli/src/main.rs
+  - file://./../../../../../gravitle/cli/Cargo.toml
+  - file://./../../../../../gravitle/cli/src/logging.rs
+  - file://./../../../../../gravitle/cli/src/config.yml
+  - file://./../../../../../gravitle/cli/src/commands/code/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/flag/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/refactor/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/review/mod.rs
+logs:
+  - file://./../../../../../gravitle/logs/lint.log
+#   - file://./../../../../../gravitle/logs/commands/code.log
+rules:
+  - n/a

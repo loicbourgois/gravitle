@@ -31,12 +31,18 @@ Do not use tables.
 For each inconsitency, we can use a sh code block.
 It provides nice formatting for comment vs content.
 
-If no inconsistencies are found, write the last section exactly as:
+If no inconsistencies are found, write the update section exactly as:
 ```md
 # Updates
 
 None.
 ```
+
+Always end with `# Status` followed by exactly one of:
+- `MISSING CONTEXT`: required context is missing.
+- `REVIEW`: inconsistencies require review.
+- `OK`: no inconsistencies were found.
+
 
 # Output template
 
@@ -70,6 +76,9 @@ None.
 <question that needs to be answered>
 ```
 
+
+# Status
+<status>
 ````
 
 # References

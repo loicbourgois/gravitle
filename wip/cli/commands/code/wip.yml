@@ -10,13 +10,14 @@ specifications:
   - file://./../../../../../gravitle/specifications/cli/commands/code/README.md
   - file://./../../../../../gravitle/specifications/cli/commands/README.md
 implementation:
-  - file://./../../../../../gravitle/cli/src/openrouter.rs
   - file://./../../../../../gravitle/cli/src/commands/code/mod.rs
   - file://./../../../../../gravitle/cli/src/commands/code/prompt.md
   - file://./../../../../../gravitle/cli/src/commands/code/tests.rs
   - file://./../../../../../gravitle/cli/src/commands/mod.rs
   - file://./../../../../../gravitle/cli/src/main.rs
   - file://./../../../../../gravitle/cli/Cargo.toml
+  - file://./../../../../../gravitle/cli/src/openrouter/mod.rs
+  - file://./../../../../../gravitle/cli/src/logging.rs
 logs:
   - file://./../../../../../gravitle/logs/lint.log
   - file://./../../../../../gravitle/logs/commands/code.log

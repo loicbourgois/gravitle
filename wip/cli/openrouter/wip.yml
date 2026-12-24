@@ -6,6 +6,8 @@ models:
   # - openrouter/mistral/z-ai/glm-5.3/high
   - openrouter/openai/openai/gpt-6.1-sol/high
   # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+references:
+  - file://./../../../../gravitle/cli/src/commands/review/mod.rs
 specifications:
   - file://./../../../../gravitle/specifications/cli/openrouter/README.md
   - file://./../../../../gravitle/specifications/cli/README.md

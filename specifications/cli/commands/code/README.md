@@ -8,39 +8,23 @@
 - path: path to a wip.yml file
 
 
-### Status
-Depending on status, 
-
+### Status - markdown parsing
 The status must be parsed using the last non empty line.
 
 If the status can not be parsed, we have an error status.
 
 We should parse against `lower(strip(remove_spaces(last_non_empty_line(response))))`
 
-- ❌ ERROR: a file is missing to complete the tasks
-- ⚠️ MISSING CONTEXT: a file is missing to complete the tasks
-- 👀 REVIEW: review required because we have updates
-- ✅ OK: no update needed, implementation matches specifications
+- MISSING CONTEXT: a file is missing to complete the tasks
+- REVIEW: review required because we have updates
+- OK: no update needed, implementation matches specifications
 
 
-## Model
-We want to be able to route requests via different provider / proxy, etc.
-When using openrouter, we want to clearly define the exact provider to use.
-
-- openrouter/mistralai/z-ai/glm-5.4/high
-    - router: openrouter
-    - provider: mistralai
-    - model: z-ai/glm-5.4
-    - reasoning: high
-- openrouter/openai/openai/gpt-6.1-sol/high
-    - router: openrouter
-    - provider: openai
-    - model: openai/gpt-6.1-sol
-    - reasoning: high
-- openai/gpt-6.1-sol/high
-    - provider: openai
-    - model: gpt-6.1-sol
-    - reasoning: high
+### Status - terminal output
+- ❌: error: an error happened
+- ⚠️: missing context: a file is missing to complete the tasks
+- 👀: review: review required because we have updates
+- ✅: ok: no update needed, implementation matches specifications
 
 
 ## Input

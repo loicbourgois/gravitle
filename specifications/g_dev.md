@@ -32,3 +32,5 @@ For nginx, we want GET {code} {path}
 
 moonlighter_watch -> gravitle/logs/moonlighter.log
 front -> gravitle/logs/front.log
+
+configured in config.yml > log_lines_in_file

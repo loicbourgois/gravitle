@@ -1,5 +1,8 @@
-commands:
-  - g refactor ~/github.com/loicbourgois/gravitle/wip/cli/transverse/refactor/wip.yml
+about: |
+  Used to refactor code across different commands.
+ignore:
+  flag: true
+  implementation: true
 models:
   # - openrouter/mistral/z-ai/glm-5.4/minimal
   # - openrouter/mistral/z-ai/glm-5.4/high

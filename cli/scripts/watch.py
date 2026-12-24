@@ -52,12 +52,58 @@ def publish_event(line):
 def format_log_paths(message):
     home = re.escape(str(Path.home()))
     return re.sub(
-        r"""(^|[\s('"=:,;\[{}])"""
+        r"""(^|[\s('"`=:,;\[{}])"""
         + home
-        + r"""(?=/|$|[\s)'":,;\]}])""",
+        + r"""(?=/|$|[\s)'"`:,;\]}])""",
         lambda match: match.group(1) + "~",
         str(message),
     )
+
+
+def format_():
+    try:
+        with subprocess.Popen(
+            ["bash", str(CLI_DIR / "scripts/format.sh")],
+            cwd=CLI_DIR,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        ) as process:
+            for line in process.stdout:
+                log_message(line)
+            returncode = process.wait()
+    except OSError as error:
+        log_message(f"Could not start format: {error}")
+        return
+    if returncode:
+        log_message("format failed; waiting for another change.")
+    else:
+        log_message("format completed.")
+
+
+def lint():
+    try:
+        with subprocess.Popen(
+            ["bash", str(CLI_DIR / "scripts/lint.sh")],
+            cwd=CLI_DIR,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        ) as process:
+            for line in process.stdout:
+                log_message(line)
+            returncode = process.wait()
+    except OSError as error:
+        log_message(f"Could not start linting: {error}")
+        return
+    if returncode:
+        log_message("Lint failed; waiting for another change.")
+    else:
+        log_message("Lint completed.")
 
 
 def log_message(message):
@@ -155,7 +201,7 @@ def install():
     if returncode:
         log_message("Build/install failed; waiting for another change.")
     else:
-        log_message("Installed g and completions. Watching for changes...")
+        log_message("👀 watching ...")
 
 
 def watch(lock_fd):
@@ -164,15 +210,45 @@ def watch(lock_fd):
 
     try:
         previous = snapshot()
-        install()
+
+        if os.environ.pop("GRAVITLE_WATCH_PREPARED", None) == "1":
+            log_message("👀 watching ...")
+        else:
+            format_()
+            lint()
+            install()
 
         while True:
             time.sleep(0.5)
             current = snapshot()
 
             if current != previous:
-                # Preserve edits made during installation for the next poll.
+                format_changed = any(
+                    (
+                        name in {"Cargo.toml", "scripts/format.sh"}
+                        or name.startswith("src/")
+                    )
+                    and current.get(name) != previous.get(name)
+                    for name in current.keys() | previous.keys()
+                )
+                lint_changed = any(
+                    (
+                        name in {"Cargo.toml", "scripts/lint.sh"}
+                        or name.startswith("src/")
+                    )
+                    and current.get(name) != previous.get(name)
+                    for name in current.keys() | previous.keys()
+                )
+
+                # Preserve edits made during formatting, linting, or installation.
                 previous = current
+
+                if format_changed:
+                    format_()
+
+                if lint_changed:
+                    lint()
+
                 install()
     except Exception:
         log_message(traceback.format_exc())
@@ -184,8 +260,9 @@ def watch(lock_fd):
 def is_generated_todo_output(name):
     return (
         name.endswith(".t.p.md")
-        or re.search(r"\.t\.r\.[A-Za-z0-9.]+\.md$", name) is not None
+        or re.search(r"\.t\.r\.[^/]+\.md\Z", name) is not None
     )
+
 
 def start(lock):
     if not try_lock(lock):

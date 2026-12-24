@@ -21,3 +21,11 @@
 
 ## Goal
 Flag inconsistencis in between specifications, and references.
+
+
+## Review
+if status = review: eyes emoji
+
+
+## Optimization
+calls should run in parallel

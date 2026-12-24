@@ -41,10 +41,9 @@ If the status can not be parsed, we have an error status.
 
 We should parse against `lower(strip(remove_spaces(last_non_empty_line(response))))`
 
-- ❌ ERROR: a file is missing to complete the tasks
-- ⚠️ MISSING CONTEXT: a file is missing to complete the tasks
-- 👀 REVIEW: review required because we have updates
-- ✅ OK: no update needed, implementation matches specifications
+- MISSING CONTEXT: a file is missing to complete the tasks
+- REVIEW: review required because we have updates
+- OK: no update needed, implementation matches specifications
 
 
 ## Input

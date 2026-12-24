@@ -21,9 +21,21 @@ cargo "+$toolchain" install --path "$cli_dir" --root "$HOME/.local"
 "$bin_dir/g" completions zsh > "$zsh_completion_dir/_g"
 
 
-
 mkdir -p "$(dirname "$zshrc")"
 touch "$zshrc"
+
+path_marker="# Gravitle CLI PATH"
+
+if ! grep -Fqx "$path_marker" "$zshrc"; then
+    cat >> "$zshrc" <<'EOF'
+
+# Gravitle CLI PATH
+if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+    export PATH="$HOME/.local/bin:$PATH"
+fi
+# End Gravitle CLI PATH
+EOF
+fi
 
 if ! grep -Fqx "$completion_marker" "$zshrc"; then
     cat >> "$zshrc" <<'EOF'
@@ -44,3 +56,5 @@ printf 'Installed g to %s\n' "$bin_dir/g"
 printf 'Ensure %s is on PATH.\n' "$bin_dir"
 printf 'Zsh completion configured in %s. Start a new Zsh session to enable it.\n' "$zshrc"
 printf 'Bash completion installed to %s/g.\n' "$bash_completion_dir"
+
+echo "✅ Gravitle - CLI - install"

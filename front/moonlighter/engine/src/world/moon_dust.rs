@@ -8,32 +8,39 @@ use crate::state::State;
 const FILTER_PASS_PROBABILITY: f32 = 0.10;
 
 pub fn equalize(world: &mut World, pairs: &BTreeSet<(usize, usize)>) {
-    for (a, b) in pairs {
-        let source = &world.particles[*a];
-        let destination = &world.particles[*b];
-            // Invalid pressure between destination and source
-        if  destination.pressure_q >= source.pressure_q
-            // Source is empty now
-            || source.moon_q <= 0
-            // Source would be empty next turn
-            || source.moon_q + source.moon_qd <= 0
-            // Destination is full
+    let mut remaining: Vec<i32> = world
+        .particles
+        .iter()
+        .map(|particle| particle.moon_q)
+        .collect();
+
+    for &(a, b) in pairs {
+        let source = &world.particles[a];
+        let destination = &world.particles[b];
+
+        if destination.pressure_q >= source.pressure_q
+            || remaining[a] <= 0
             || destination.moon_q >= destination.moon_c
             || destination.moon_q + destination.moon_qd >= destination.moon_c
-            // a Press already holding a solid moon
-            // can not store more dust until it is picked up
-            || (destination.kind == Kind::Press && destination.state != State::LoadingMoonDust)
-            // a Press in progress can not let go dust
-            || (source.kind == Kind::Press && source.state != State::LoadingMoonDust)
-            // ..
-            || (destination.kind == Kind::Filter && world.rng.next_f32() >= FILTER_PASS_PROBABILITY)
-            // .. 
-            || (destination.kind == Kind::Filter && source.kind == Kind::Filter)
+            // Captured dust remains in the filter.
+            || source.kind == Kind::Filter
+            || (destination.kind == Kind::Press
+                && destination.state != State::LoadingMoonDust)
+            || (source.kind == Kind::Press
+                && source.state != State::LoadingMoonDust)
         {
             continue;
         }
-        world.particles[*a].moon_qd -= 1;
-        world.particles[*b].moon_qd += 1;
+
+        if destination.kind == Kind::Filter
+            && world.rng.next_f32() >= FILTER_PASS_PROBABILITY
+        {
+            continue;
+        }
+
+        remaining[a] -= 1;
+        world.particles[a].moon_qd -= 1;
+        world.particles[b].moon_qd += 1;
     }
 }
 

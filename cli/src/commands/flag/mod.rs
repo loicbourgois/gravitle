@@ -1,15 +1,13 @@
+use crate::{logging, openrouter};
+use serde::Deserialize;
 use std::{
     collections::HashSet,
     error::Error,
     fs::{self, File},
-    io::{self, Write},
+    io,
     path::{Path, PathBuf},
     process::ExitCode,
 };
-
-use serde::Deserialize;
-
-use crate::{logging, openrouter};
 
 #[derive(Deserialize)]
 struct Wip {
@@ -28,48 +26,55 @@ struct CommandLog {
 
 impl CommandLog {
     fn open() -> Result<Self, Box<dyn Error>> {
-        let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-        let path =
-            PathBuf::from(home).join("github.com/loicbourgois/gravitle/logs/commands/flag.log");
-
-        fs::create_dir_all(path.parent().ok_or("Invalid command log path")?)?;
-
         Ok(Self {
-            file: File::create(path)?,
+            file: logging::open_command_log_file("flag")?,
         })
     }
 
     fn message(&mut self, message: &str) -> io::Result<()> {
-        let message = timestamped_message(message);
-        let disk_message = std::env::var_os("HOME")
-            .map(|home| {
-                let home = home.to_string_lossy();
-                let home = home.trim_end_matches('/');
+        logging::write_command_log_message(&mut self.file, message)
+    }
+}
 
-                if home.is_empty() {
-                    message.clone()
-                } else {
-                    message.replace(home, "~")
-                }
-            })
-            .unwrap_or_else(|| message.clone());
+enum ResponseStatus {
+    Error,
+    MissingContext,
+    Review,
+    Ok,
+}
 
-        writeln!(self.file, "{disk_message}")?;
-        self.file.flush()?;
+impl ResponseStatus {
+    fn parse(response: &str) -> Self {
+        let status = response
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or_default()
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect::<String>()
+            .to_lowercase();
 
-        let stdout = io::stdout();
-        writeln!(stdout.lock(), "{message}")
+        match status.as_str() {
+            "missingcontext" => Self::MissingContext,
+            "review" => Self::Review,
+            "ok" => Self::Ok,
+            _ => Self::Error,
+        }
+    }
+
+    fn symbol(&self) -> &'static str {
+        match self {
+            Self::Error => "❌",
+            Self::MissingContext => "⚠️",
+            Self::Review => "👀",
+            Self::Ok => "✅",
+        }
     }
 }
 
 fn timestamped_message(message: &str) -> String {
-    let timestamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
-
-    message
-        .split('\n')
-        .map(|line| format!("[{timestamp}] {line}"))
-        .collect::<Vec<_>>()
-        .join("\n")
+    logging::CommandLog::timestamped_message(message)
 }
 
 fn display_path(path: &Path) -> String {
@@ -176,40 +181,92 @@ fn flag(path: &Path, log: &mut CommandLog) -> Result<(), Box<dyn Error>> {
     let prompt = render_prompt(base, &wip)?;
     let prompt_path = output_path(path, ".fp.md");
 
-    fs::write(&prompt_path, &prompt).map_err(|error| {
-        format!("Could not write {}: {error}", display_path(&prompt_path))
-    })?;
+    fs::write(&prompt_path, &prompt)
+        .map_err(|error| format!("Could not write {}: {error}", display_path(&prompt_path)))?;
     log.message(&format!("[ wip ] writing {}", display_path(&prompt_path)))?;
 
     let api_key = openrouter::openrouter_api_key()?;
 
-    for model in &models {
-        log.message(&format!(
-            "[ wip ] asking openrouter/{}/{}/{}",
-            model.provider, model.name, model.reasoning
-        ))?;
+    std::thread::scope(|scope| -> Result<(), Box<dyn Error>> {
+        let mut workers = Vec::with_capacity(models.len());
+        let api_key = api_key.as_str();
+        let prompt = prompt.as_str();
 
-        let response = openrouter::call_openrouter_routed(
-            &api_key,
-            &model.provider,
-            &model.name,
-            &model.reasoning,
-            &prompt,
-        )
-        .map_err(|error| format!("Request for {} failed: {error}", model.short))?;
+        for model in &models {
+            log.message(&format!(
+                "[ wip ] asking openrouter/{}/{}/{}",
+                model.provider, model.name, model.reasoning
+            ))?;
 
-        let response_path = output_path(path, &format!(".fr.{}.md", model.short));
-        fs::write(&response_path, response).map_err(|error| {
-            format!("Could not write {}: {error}", display_path(&response_path))
-        })?;
-        log.message(&format!(
-            "[ wip ] ✅ {}",
-            display_path(&response_path)
-        ))?;
-    }
+            let worker = scope.spawn(move || generate_response(path, model, api_key, prompt));
+            workers.push((model, worker));
+        }
+
+        let mut failures = Vec::new();
+
+        for (model, worker) in workers {
+            match worker
+                .join()
+                .unwrap_or_else(|_| Err("Request worker panicked".to_owned()))
+            {
+                Ok((response_path, status)) => {
+                    log.message(&format!(
+                        "[ wip ] {} {}",
+                        status.symbol(),
+                        display_path(&response_path)
+                    ))?;
+
+                    if matches!(status, ResponseStatus::Error) {
+                        failures.push(format!(
+                            "{}: response reports ERROR or has an unparseable status",
+                            model.short
+                        ));
+                    }
+                }
+                Err(error) => {
+                    let failure = format!("{}: {error}", model.short);
+                    log.message(&format!(
+                        "[ wip ] {} {failure}",
+                        ResponseStatus::Error.symbol()
+                    ))?;
+                    failures.push(failure);
+                }
+            }
+        }
+
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("\n").into())
+        }
+    })?;
 
     log.message("[ end ] success")?;
     Ok(())
+}
+
+fn generate_response(
+    path: &Path,
+    model: &Model,
+    api_key: &str,
+    prompt: &str,
+) -> Result<(PathBuf, ResponseStatus), String> {
+    let response = openrouter::call_openrouter_routed(
+        api_key,
+        &model.provider,
+        &model.name,
+        &model.reasoning,
+        prompt,
+    )
+    .map_err(|error| error.to_string())?;
+
+    let status = ResponseStatus::parse(&response);
+    let response_path = output_path(path, &format!(".fr.{}.md", model.short));
+
+    fs::write(&response_path, response)
+        .map_err(|error| format!("Could not write {}: {error}", display_path(&response_path)))?;
+
+    Ok((response_path, status))
 }
 
 fn render_prompt(base: &Path, wip: &Wip) -> Result<String, Box<dyn Error>> {
@@ -255,7 +312,7 @@ fn render_files(base: &Path, entries: &[String]) -> Result<String, Box<dyn Error
 fn render_file(base: &Path, entry: &str) -> Result<String, Box<dyn Error>> {
     let path = base.join(entry.strip_prefix("file://").unwrap_or(entry));
     let contents = fs::read_to_string(&path)
-        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+        .map_err(|error| format!("Could not read {}: {error}", display_path(&path)))?;
 
     let heading = if entry.starts_with("file://") {
         entry.to_owned()
@@ -270,9 +327,7 @@ fn render_file(base: &Path, entry: &str) -> Result<String, Box<dyn Error>> {
         .unwrap_or(0);
     let fence = "`".repeat((longest_backticks + 1).max(3));
 
-    Ok(format!(
-        "## {heading}\n\n{fence}\n{contents}\n{fence}"
-    ))
+    Ok(format!("## {heading}\n\n{fence}\n{contents}\n{fence}"))
 }
 
 fn output_path(path: &Path, suffix: &str) -> PathBuf {

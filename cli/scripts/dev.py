@@ -12,8 +12,15 @@ import time
 from pathlib import Path
 from collections import deque
 import threading
+from datetime import datetime, timezone
+from watch import format_log_paths
+import yaml
+
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
+CONFIG_PATH = PROJECT_DIR / "cli/src/config.yml"
+CLI_LOG_PATH = PROJECT_DIR / "cli/logs/cli.log"
+OUTPUT_LOCK = threading.Lock()
 WATCH_SCRIPT = PROJECT_DIR / "cli/scripts/watch.sh"
 STATE_DIR = (
     Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -31,26 +38,101 @@ DOCKER_LOGS = {
 LOG_LIMIT = 100
 
 
-def forward_docker_log(process, service):
+def load_docker_log_limits():
+    try:
+        with CONFIG_PATH.open("r", encoding="utf-8") as stream:
+            config = yaml.safe_load(stream)
+    except yaml.YAMLError as error:
+        raise ValueError(f"Invalid YAML in {CONFIG_PATH}: {error}") from error
+
+    if not isinstance(config, dict):
+        raise ValueError(f"{CONFIG_PATH} must contain a YAML mapping")
+
+    settings = config.get("log_lines_in_file")
+    if not isinstance(settings, dict):
+        raise ValueError("log_lines_in_file must contain a mapping")
+
+    limits = {}
+    for service in SERVICES:
+        key = f"docker_{service}"
+        limit = settings.get(key)
+        if type(limit) is not int or limit < 0:
+            raise ValueError(
+                f"log_lines_in_file.{key} must be a non-negative integer"
+            )
+        limits[service] = limit
+
+    return limits
+
+
+def log_message(
+    message,
+    *,
+    log_path=None,
+    stream=None,
+    log_limit=LOG_LIMIT,
+):
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    messages = format_log_paths(message).splitlines() or [""]
+    output = "".join(f"{timestamp} {line}\n" for line in messages)
+    destinations = [CLI_LOG_PATH]
+
+    if log_path is not None and log_path not in destinations:
+        destinations.append(log_path)
+
+    with OUTPUT_LOCK:
+        for path in destinations:
+            path.parent.mkdir(parents=True, exist_ok=True)
+
+            with path.with_suffix(".lock").open("a+") as lock:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+
+                try:
+                    existing = path.read_text(
+                        encoding="utf-8",
+                        errors="replace",
+                    )
+                except FileNotFoundError:
+                    existing = ""
+
+                lines = deque(
+                    (
+                        format_log_paths(line) + "\n"
+                        for line in existing.splitlines()
+                    ),
+                    maxlen=(
+                        LOG_LIMIT if path == CLI_LOG_PATH else log_limit
+                    ),
+                )
+                lines.extend(output.splitlines(keepends=True))
+
+                with path.open("w", encoding="utf-8") as destination:
+                    destination.writelines(lines)
+
+        terminal = sys.stdout if stream is None else stream
+        try:
+            terminal.write(output)
+            terminal.flush()
+        except OSError:
+            # A detached worker must keep logging after its terminal closes.
+            pass
+
+
+def forward_docker_log(process, service, log_limit):
     log_path = DOCKER_LOGS[service]
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    lines = deque(maxlen=LOG_LIMIT)
 
-    # Each follower begins with Docker's last 100 lines, so replace any
-    # previous snapshot rather than replaying it alongside the new one.
+    # Replace the previous session's history before following fresh logs.
     with log_path.open("w", encoding="utf-8"):
         pass
 
     for line in process.stdout:
         line = line.rstrip("\r\n")
-        lines.append(line + "\n")
-        with log_path.open("w", encoding="utf-8") as stream:
-            stream.writelines(lines)
-        print(f"[{service}] {line}", flush=True)
-
-
-
-
+        log_message(
+            f"[{service}] {line}",
+            log_path=log_path,
+            log_limit=log_limit,
+        )
 
 
 def try_lock(stream):
@@ -62,13 +144,25 @@ def try_lock(stream):
 
 
 def run_checked(command, *, env=None):
-    subprocess.run(
+    with subprocess.Popen(
         command,
         cwd=PROJECT_DIR,
-        check=True,
         stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
         env=env,
-    )
+    ) as process:
+        for line in process.stdout:
+            log_message(line.rstrip("\r\n"))
+
+        returncode = process.wait()
+
+    if returncode:
+        raise subprocess.CalledProcessError(returncode, command)
 
 
 def stop_worker():
@@ -97,7 +191,7 @@ def remove_fifo():
         pass
 
 
-def run_worker(lock_fd, fifo_fd):
+def run_worker(lock_fd, fifo_fd, log_limits):
     os.set_inheritable(lock_fd, False)
     os.set_inheritable(fifo_fd, False)
 
@@ -123,7 +217,7 @@ def run_worker(lock_fd, fifo_fd):
                     "logs",
                     "--follow",
                     "--tail",
-                    "100",
+                    str(log_limits[service]),
                     "--no-color",
                     "--no-log-prefix",
                     service,
@@ -131,6 +225,7 @@ def run_worker(lock_fd, fifo_fd):
                 cwd=PROJECT_DIR,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
@@ -139,7 +234,7 @@ def run_worker(lock_fd, fifo_fd):
             processes.append(process)
             worker = threading.Thread(
                 target=forward_docker_log,
-                args=(process, service),
+                args=(process, service, log_limits[service]),
             )
             worker.start()
             workers.append(worker)
@@ -157,14 +252,16 @@ def run_worker(lock_fd, fifo_fd):
             pending += data
             while b"\n" in pending:
                 line, pending = pending.split(b"\n", 1)
-                print(
-                    f"[watch] {line.decode('utf-8', errors='replace')}",
-                    flush=True,
+                log_message(
+                    f"[watch] {line.decode('utf-8', errors='replace')}"
                 )
 
         return next(
-            (process.returncode or 1 for process in processes
-             if process.poll() is not None),
+            (
+                process.returncode or 1
+                for process in processes
+                if process.poll() is not None
+            ),
             1,
         )
     finally:
@@ -226,6 +323,7 @@ def start_worker():
         os.close(fifo_fd)
         lock.close()
 
+
 def main():
     parser = argparse.ArgumentParser(
         description="Start Gravitle development services in the background."
@@ -234,23 +332,29 @@ def main():
     parser.add_argument("--fifo-fd", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
 
+    log_limits = load_docker_log_limits()
+
     if args.worker_fd is not None or args.fifo_fd is not None:
         if args.worker_fd is None or args.fifo_fd is None:
             parser.error("worker and FIFO descriptors must be supplied together")
-        return run_worker(args.worker_fd, args.fifo_fd)
+        return run_worker(args.worker_fd, args.fifo_fd, log_limits)
 
-    for program in ("docker", "zsh", "uv", "cargo", "rustup"):
+    for program in ("docker", "bash", "zsh", "uv", "cargo", "rustup"):
         if shutil.which(program) is None:
             raise RuntimeError(f"Required executable not found: {program}")
 
     compose_file = PROJECT_DIR / "docker-compose.yml"
     install_script = PROJECT_DIR / "cli/scripts/install.sh"
+    format_script = PROJECT_DIR / "cli/scripts/format.sh"
+    lint_script = PROJECT_DIR / "cli/scripts/lint.sh"
 
     for path in (
         compose_file,
         WATCH_SCRIPT,
         PROJECT_DIR / "cli/scripts/watch.py",
         install_script,
+        format_script,
+        lint_script,
         PROJECT_DIR / "front/moonlighter/scripts/watch.dockerfile",
         PROJECT_DIR / "front/moonlighter/scripts/watch.sh",
         PROJECT_DIR / "front/moonlighter/scripts/build_dev.sh",
@@ -276,6 +380,8 @@ def main():
         run_checked([*compose, "rm", "--stop", "--force", *SERVICES])
 
         try:
+            run_checked(["bash", str(format_script)])
+            run_checked(["bash", str(lint_script)])
             run_checked(["zsh", str(install_script)])
             run_checked(
                 [
@@ -293,6 +399,7 @@ def main():
             pid = start_worker()
             watch_env = os.environ.copy()
             watch_env[EVENT_FIFO_ENV] = str(EVENT_FIFO)
+            watch_env["GRAVITLE_WATCH_PREPARED"] = "1"
             run_checked(["zsh", str(WATCH_SCRIPT), "start"], env=watch_env)
         except BaseException:
             # Preserve the original failure while attempting all cleanup.
@@ -306,11 +413,19 @@ def main():
             ):
                 try:
                     cleanup()
-                except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-                    print(f"Gravitle dev cleanup: {error}", file=sys.stderr)
+                except (
+                    OSError,
+                    RuntimeError,
+                    ValueError,
+                    subprocess.SubprocessError,
+                ) as error:
+                    log_message(
+                        f"Gravitle dev cleanup: {error}",
+                        stream=sys.stderr,
+                    )
             raise
 
-        print(f"Started development services (PID {pid}).", flush=True)
+        log_message(f"Started development services (PID {pid}).")
         return 0
 
 
@@ -318,5 +433,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-        print(f"Gravitle dev: {error}", file=sys.stderr)
+        log_message(f"Gravitle dev: {error}", stream=sys.stderr)
         sys.exit(1)

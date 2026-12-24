@@ -10,7 +10,7 @@ models:
 specifications:
   - file://./../../../../../gravitle/specifications/cli/commands/refactor/README.md
   - file://./../../../../../gravitle/specifications/cli/commands/README.md
-  - file://./../../../../../gravitle/cli/src/commands/code/mod.rs
+  - file://./../../../../../gravitle/specifications/cli/README.md
 implementation:
   - file://./../../../../../gravitle/cli/src/commands/refactor/mod.rs
   - file://./../../../../../gravitle/cli/src/commands/refactor/prompt.md

@@ -1,5 +1,7 @@
-commands:
-  - g flag ~/github.com/loicbourgois/gravitle/wip/cli/transverse/dev_commands/wip.yml
+# Only used to flag specifications
+ignore:
+  code: true
+  refactor: true
 models:
   # - openrouter/mistral/z-ai/glm-5.4/minimal
   # - openrouter/mistral/z-ai/glm-5.4/high

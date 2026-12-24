@@ -6,14 +6,14 @@ specifications:
 implementation:
   - file://./../../../gravitle/cli/documentation/commands.yml
   - file://./../../../gravitle/cli/scripts/install.sh
-  - file://./../../../gravitle/cli/scripts/watch_test.py
   - file://./../../../gravitle/cli/scripts/watch.py
   - file://./../../../gravitle/cli/scripts/watch.sh
-  - file://./../../../gravitle/cli/scripts/wip.sh
   - file://./../../../gravitle/cli/src/logging.rs
   - file://./../../../gravitle/cli/src/main.rs
   - file://./../../../gravitle/cli/src/openrouter/mod.rs
   - file://./../../../gravitle/cli/Cargo.toml
+  - file://./../../../gravitle/cli/README.md
+  - file://./../../../gravitle/cli/scripts/dev.py
 documentation:
   - file://./../../../gravitle/cli/README.md
 test:

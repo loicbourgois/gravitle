@@ -1,16 +1,28 @@
 # Gravitle - CLI
 
-
 ## Installation
+
 ```sh
-# install
 zsh "$HOME/github.com/loicbourgois/gravitle/cli/scripts/install.sh"
-# start a new session to apply changes
 exec zsh
 ```
 
+## Development
+
+```sh
+g dev
+```
+
+## CLI watcher
+
+```sh
+zsh "$HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh" start
+zsh "$HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh" status
+zsh "$HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh" stop
+```
 
 ## Tests
+
 ```sh
 g test
 ```

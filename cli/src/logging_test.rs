@@ -297,3 +297,13 @@ fn command_lines_preserve_blank_lines_and_unterminated_output() {
 
     assert_eq!(lines, vec![b"first".to_vec(), Vec::new(), b"last".to_vec()],);
 }
+
+#[cfg(test)]
+fn write_test_output(
+    directory: &Path,
+    home: &Path,
+    message: &str,
+    terminal: &mut impl Write,
+) -> io::Result<()> {
+    write_output(directory, home, "terminal.log", message, terminal)
+}

@@ -1,0 +1,19 @@
+models:
+  - openrouter/mistral/mistralai/mistral-5-flash/high
+  - openrouter/openai/openai/gpt-6.1-sol/high
+references:
+  - file://./../../../../gravitle/cli/Cargo.toml
+specifications:
+  - file://./../../../../gravitle/specifications/cli/scripts/lint/README.md
+  - file://./../../../../gravitle/specifications/cli/scripts/watch/README.md
+implementation:
+  - file://./../../../../gravitle/cli/scripts/format.sh
+  - file://./../../../../gravitle/cli/scripts/lint.sh
+  - file://./../../../../gravitle/cli/scripts/watch.sh
+  - file://./../../../../gravitle/cli/scripts/watch.py
+  - file://./../../../../gravitle/cli/scripts/dev.py
+logs:
+  - file://./../../../../gravitle/logs/empty.log
+  # - file://./../../../../gravitle/logs/lint.log
+rules:
+  - n/a

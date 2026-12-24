@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied specifications contain no behavioral requirements, and the provided implementation contains no TODOs. No changes are warranted without introducing unspecified behavior.
+The supplied implementation matches the routing specifications: OpenRouter requests select the explicit provider and disable fallbacks. The read-only review command already supports direct OpenAI routes. No unresolved TODOs appear in the supplied code.
 
 # Executive summary
 
-- No implementation changes.
+- No implementation changes required.
 - No tests added.
 
 # Updates

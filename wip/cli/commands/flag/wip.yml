@@ -10,6 +10,7 @@ references:
   - file://./../../../../../gravitle/wip/cli/commands/flag/wip.yml
   - file://./../../../../../gravitle/cli/src/commands/review/mod.rs
   - file://./../../../../../gravitle/cli/src/commands/code/mod.rs
+  - file://./../../../../../gravitle/specifications/cli/commands/code/README.md
 specifications:
   - file://./../../../../../gravitle/specifications/cli/commands/flag/README.md
   - file://./../../../../../gravitle/specifications/cli/commands/README.md
@@ -20,6 +21,7 @@ implementation:
   - file://./../../../../../gravitle/cli/src/openrouter/mod.rs
   - file://./../../../../../gravitle/cli/src/main.rs
   - file://./../../../../../gravitle/cli/Cargo.toml
+  - file://./../../../../../gravitle/cli/src/logging.rs
 logs:
   - file://./../../../../../gravitle/logs/lint.log
 rules:

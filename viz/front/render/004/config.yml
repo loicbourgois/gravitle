@@ -1,0 +1,32 @@
+link_render_ratio: 0.75
+particle_render_ratio: 1.0
+
+# Field support, strength, and surface density.
+param_1: 1.8
+param_2: 2.0
+param_3: 0.5625
+
+# Topmost entries first.
+# Starlight draws ship bodies before core, headlight, armor, and booster links.
+render_order:
+  - link/booster
+  - link/armor
+  - link/headlight
+  - link/core
+  - particle/headlight
+  - particle/core
+  - particle/armor
+  - particle/booster
+  - particle/iron
+  - link/iron
+  - particle/copper
+  - link/copper
+
+# Earlier materials dominate links.
+link_priority:
+  - core
+  - armor
+  - headlight
+  - booster
+  - iron
+  - copper

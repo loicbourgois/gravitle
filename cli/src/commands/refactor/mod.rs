@@ -1,3 +1,4 @@
+use crate::logging::CommandLog;
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
@@ -8,7 +9,6 @@ use std::{
     process::ExitCode,
     time::Duration,
 };
-use crate::logging::CommandLog;
 
 enum ResponseStatus {
     Error,
@@ -173,21 +173,20 @@ fn strings(document: &Value, field: &str, required: bool) -> Result<Vec<String>>
         };
     };
 
-    value
+    let values = value
         .as_array()
-        .ok_or_else(|| format!("{field} must be a list").into())
-        .and_then(|values| {
-            values
-                .iter()
-                .map(|value| {
-                    value
-                        .as_str()
-                        .filter(|value| !value.trim().is_empty())
-                        .map(str::to_owned)
-                        .ok_or_else(|| format!("{field} entries must be nonempty strings").into())
-                })
-                .collect()
+        .ok_or_else(|| format!("{field} must be a list"))?;
+
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned)
+                .ok_or_else(|| format!("{field} entries must be nonempty strings").into())
         })
+        .collect()
 }
 
 fn appended_path(path: &Path, suffix: &str) -> PathBuf {
@@ -220,6 +219,36 @@ fn render_prompt(template: &str, replacements: &[(&str, &str)]) -> String {
     rendered
 }
 
+fn load_implementation(base: &Path, inputs: &[String]) -> Result<String> {
+    let mut implementation = String::new();
+
+    for input in inputs {
+        let source = base.join(input.strip_prefix("file://").unwrap_or(input));
+        let contents = fs::read_to_string(&source).map_err(|error| {
+            format!(
+                "Could not read implementation input {input:?} (resolved to {}): {error}",
+                source.display()
+            )
+        })?;
+
+        let fence = "`".repeat(
+            contents
+                .split(|character| character != '`')
+                .map(str::len)
+                .max()
+                .unwrap_or(0)
+                .max(2)
+                + 1,
+        );
+
+        implementation.push_str(&format!(
+            "## implementation: {input}\n\n{fence}\n{contents}\n{fence}\n\n"
+        ));
+    }
+
+    Ok(implementation)
+}
+
 fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
     log.message(&format!("[start] g refactor {}", path.display()))?;
 
@@ -249,60 +278,57 @@ fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
         }
     }
 
-    let base = path.parent().unwrap_or_else(|| Path::new("."));
-    let mut sections = Vec::new();
-
-    for (field, placeholder) in [
-        ("implementation", "{files_implementation}"),
-        ("logs", "{files_logs}"),
-    ] {
-        let mut section = String::new();
-
-        for input in strings(&document, field, false)? {
-            let source = base.join(input.strip_prefix("file://").unwrap_or(&input));
-            let contents = fs::read_to_string(&source).map_err(|error| {
-                format!(
-                    "Could not read {field} input {input:?} (resolved to {}): {error}",
-                    source.display()
-                )
-            })?;
-
-            let fence = "`".repeat(
-                contents
-                    .split(|character| character != '`')
-                    .map(str::len)
-                    .max()
-                    .unwrap_or(0)
-                    .max(2)
-                    + 1,
-            );
-
-            section.push_str(&format!(
-                "## {field}: {input}\n\n{fence}\n{contents}\n{fence}\n\n"
-            ));
-        }
-
-        sections.push((placeholder, section));
+    let inputs = strings(&document, "implementation", true)?;
+    if inputs.is_empty() {
+        return Err("implementation must contain at least one file".into());
     }
 
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    let implementation = load_implementation(base, &inputs)?;
     let rules = strings(&document, "rules", false)?.join("\n");
-    let mut replacements: Vec<(&str, &str)> = sections
-        .iter()
-        .map(|(placeholder, contents)| (*placeholder, contents.as_str()))
-        .collect();
-
-    replacements.push(("{rules}", rules.as_str()));
-
-    let prompt = render_prompt(include_str!("prompt.md"), &replacements);
+    let prompt = render_prompt(
+        include_str!("prompt.md"),
+        &[
+            ("{files_implementation}", implementation.as_str()),
+            ("{rules}", rules.as_str()),
+        ],
+    );
     let prompt_path = appended_path(path, ".rfp.md");
 
     fs::write(&prompt_path, &prompt)?;
     log.message(&format!("[ wip ] writing {}", prompt_path.display()))?;
 
+    generate_responses(path, &models, &prompt, log)?;
+
+    log.message("[ end ] success")?;
+    Ok(())
+}
+
+fn generate_response(
+    path: &Path,
+    model: &Model,
+    prompt: &str,
+) -> Result<(PathBuf, ResponseStatus)> {
+    let response = model.call(prompt)?;
+    let status = ResponseStatus::parse(&response);
+    let response_path = appended_path(path, &format!(".rfr.{}.md", model.short_name()));
+
+    fs::write(&response_path, response)
+        .map_err(|error| format!("Could not write {}: {error}", response_path.display()))?;
+
+    Ok((response_path, status))
+}
+
+fn generate_responses(
+    path: &Path,
+    models: &[Model],
+    prompt: &str,
+    log: &mut CommandLog,
+) -> Result<()> {
     std::thread::scope(|scope| -> Result<()> {
         let mut workers = Vec::with_capacity(models.len());
 
-        for model in &models {
+        for model in models {
             let route = format!("{}/{}/{}", model.provider, model.model, model.reasoning);
             let route = match &model.router {
                 Some(router) => format!("{router}/{route}"),
@@ -311,18 +337,8 @@ fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
 
             log.message(&format!("[ wip ] asking {route}"))?;
 
-            let prompt = &prompt;
             let worker = scope.spawn(move || {
-                let response = model.call(prompt).map_err(|error| error.to_string())?;
-                let status = ResponseStatus::parse(&response);
-                let response_path =
-                    appended_path(path, &format!(".rfr.{}.md", model.short_name()));
-
-                fs::write(&response_path, response).map_err(|error| {
-                    format!("Could not write {}: {error}", response_path.display())
-                })?;
-
-                Ok::<(PathBuf, ResponseStatus), String>((response_path, status))
+                generate_response(path, model, prompt).map_err(|error| error.to_string())
             });
 
             workers.push((model, worker));
@@ -360,8 +376,5 @@ fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
         } else {
             Err(failures.join("\n").into())
         }
-    })?;
-
-    log.message("[ end ] success")?;
-    Ok(())
+    })
 }
