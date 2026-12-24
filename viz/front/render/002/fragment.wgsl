@@ -1,3 +1,17 @@
+@vertex
+fn scene_main(
+    @builtin(vertex_index) vertex_index: u32,
+) -> Surface {
+    var output: Surface;
+    output.position = vec4f(quad_corner(vertex_index), 0.0, 1.0);
+    output.local = vec2f(0.0);
+    output.color = vec3f(0.0);
+    output.kind = 0u;
+    output.link_half_size = vec2f(0.0);
+    output.link_radius = 0.0;
+    return output;
+}
+
 fn shadow_strength(
     point: vec2f,
     center: vec2f,
@@ -64,8 +78,12 @@ fn fragment_main(input: Surface) -> @location(0) vec4f {
         );
     }
 
-    var color = mix(vec3f(0.04), vec3f(0.012), shadow * 0.7);
-    var covered = shadow > 0.0;
+    let background = headlight_background(
+        point,
+        vec3f(0.04),
+        particle_render_ratio,
+    );
+    var color = mix(background, background * 0.3, shadow * 0.7);
     var top_order = -2.0;
 
     for (var index = 0u; index < camera.link_count; index += 1u) {
@@ -84,7 +102,6 @@ fn fragment_main(input: Surface) -> @location(0) vec4f {
                 radius,
                 vec3f(link.red, link.green, link.blue),
             );
-            covered = true;
             top_order = link.render_order;
         }
     }
@@ -108,13 +125,8 @@ fn fragment_main(input: Surface) -> @location(0) vec4f {
                 radius,
                 particle_color(particle),
             );
-            covered = true;
             top_order = particle.render_order;
         }
-    }
-
-    if (!covered) {
-        discard;
     }
 
     return vec4f(color, 1.0);

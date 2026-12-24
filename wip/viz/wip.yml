@@ -32,12 +32,16 @@ implementation:
   - file://./../../../gravitle/viz/front/render/004/config.yml
   - file://./../../../gravitle/viz/front/render/005/fragment.wgsl
   - file://./../../../gravitle/viz/front/render/005/config.yml
-  - file://./../../../gravitle/viz/front/render/011/fragment.wgsl
+
   - file://./../../../gravitle/viz/front/render/011/config.yml
+  - file://./../../../gravitle/viz/front/render/011/fragment.wgsl
+  - file://./../../../gravitle/viz/front/render/011/vertex.wgsl
+  
   - file://./../../../gravitle/viz/front/render/030/fragment.wgsl
   - file://./../../../gravitle/viz/front/render/030/config.yml
   - file://./../../../gravitle/viz/front/render/031/fragment.wgsl
   - file://./../../../gravitle/viz/front/render/031/config.yml
+
 
   - file://./../../../gravitle/viz/front/index.css
   - file://./../../../gravitle/viz/front/index.html

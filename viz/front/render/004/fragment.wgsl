@@ -105,13 +105,14 @@ fn fragment_main(input: Surface) -> @location(0) vec4f {
         density,
     );
     let pulse = 0.9 + 0.1 * sin(flow_phase(point));
+    let background = headlight_background(
+        point,
+        background_color(point),
+        particle_render_ratio,
+    );
 
     return vec4f(
-        mix(
-            background_color(point),
-            material_color * pulse,
-            coverage,
-        ),
+        mix(background, material_color * pulse, coverage),
         1.0,
     );
 }

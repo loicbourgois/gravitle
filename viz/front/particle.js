@@ -104,8 +104,9 @@ export function createBoosterExhaust(
   materials,
   settings,
 ) {
+  const { distance_1_ratio = 1, ...layerSettings } = settings;
   const directions = particles.map(() => ({ x: 0, y: 0 }));
-  const layers = Object.entries(settings)
+  const layers = Object.entries(layerSettings)
     .sort(([a], [b]) => Number(b.slice(8)) - Number(a.slice(8)))
     .map(([, layer]) => ({
       ...layer,
@@ -144,7 +145,7 @@ export function createBoosterExhaust(
     const y = length > 1e-6 ? direction.y / length : -1;
 
     for (const layer of layers) {
-      const minimum = layer.distance_1;
+      const minimum = layer.distance_1 * distance_1_ratio;
       const maximum = minimum + layer.distance_2;
 
       exhaust.push({
@@ -153,7 +154,7 @@ export function createBoosterExhaust(
         radius: particle.radius * layer.size,
         material: particle.material,
         color: layer.color,
-        renderOrder: -2,
+        renderOrder: layer.render_order ?? -2,
         renderOnly: true,
         exhaust: {
           originX: particle.x,

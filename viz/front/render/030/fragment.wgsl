@@ -58,7 +58,14 @@ fn fragment_main(input: Surface) -> @location(0) vec4f {
 
     // An isolated particle reaches this density at its rendered radius.
     if (density < param_3) {
-        discard;
+        return vec4f(
+            headlight_background(
+                point,
+                vec3f(0.04),
+                particle_render_ratio,
+            ),
+            1.0,
+        );
     }
 
     return vec4f(weighted_color / density, 1.0);

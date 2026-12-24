@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied specifications contain no concrete, mutually incompatible requirements. The batch timestamp and generated-file rebuild exclusions are explicit exceptions to general rules.
+The supplied specifications contain no concrete contradictions. Command-specific rules and explicit exclusions qualify broader requirements rather than conflict with them.
 
 # Executive summary
 

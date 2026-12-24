@@ -1,11 +1,13 @@
 # Reasoning
 
-The supplied implementation matches the batch specifications, including priority ordering, WIP freshness, ignored commands, log exclusions, live refresh, and dry-run verbosity. No TODOs were present in the supplied code.
+The supplied batch implementation already covers the specified flags, priority ordering, input-age ordering, WIP-file freshness, log-input exclusion, default command enablement, ignore handling, and live status refresh.
+
+Batch terminal output omits timestamps; its file logs include UTC timestamps and normalized home paths. No TODO markers are present in the supplied code.
 
 # Executive summary
 
-- No changes required.
-- No tests added or run.
+- No batch implementation changes are needed.
+- No tests or reference-file changes are proposed.
 
 # Updates
 

@@ -18,11 +18,17 @@ function report(area, error) {
   status.dataset.error = String(errors.size > 0);
 }
 
-async function read(path) {
+async function read(path, { optional = false } = {}) {
   const response = await fetch(path, { cache: "no-store" });
+
+  if (optional && response.status === 404) {
+    return "";
+  }
+
   if (!response.ok) {
     throw new Error(`${path}: HTTP ${response.status}`);
   }
+
   return response.text();
 }
 

@@ -78,12 +78,24 @@ def _load_exhaust(config):
             "color": "#ffaa00",
         },
     }
+    distance_1_ratio = float(
+        (config.get("exhaust") or {}).get("distance_1_ratio", 1.0)
+    )
+    if not 0 <= distance_1_ratio < float("inf"):
+        raise ValueError(
+            "exhaust.distance_1_ratio must be finite and non-negative."
+        )
+
+    render_order = {
+        name: index
+        for index, name in enumerate(reversed(config.get("render_order", [])))
+    }
     layers = set(defaults) | {
         name
         for name in config
         if re.fullmatch(r"exhaust_[1-9][0-9]*", name)
     }
-    exhaust = {}
+    exhaust = {"distance_1_ratio": distance_1_ratio}
 
     for layer in sorted(layers, key=lambda name: int(name.split("_")[1])):
         settings = {
@@ -103,7 +115,11 @@ def _load_exhaust(config):
                 )
             values[name] = value
 
-        if not values["distance_1"] + values["distance_2"] < float("inf"):
+        maximum = (
+            values["distance_1"] * distance_1_ratio
+            + values["distance_2"]
+        )
+        if not maximum < float("inf"):
             raise ValueError(f"{layer} maximum distance must be finite.")
 
         color = settings.get("color")
@@ -120,6 +136,7 @@ def _load_exhaust(config):
             digits = "".join(character * 2 for character in digits)
 
         values["color"] = f"#{digits}"
+        values["render_order"] = render_order.get(f"effect/{layer}", -2)
         exhaust[layer] = values
 
     return exhaust

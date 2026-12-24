@@ -25,6 +25,54 @@ struct ParticleData {
     headlight_direction: vec2f,
 }
 
+fn headlight_background(
+    point: vec2f,
+    background: vec3f,
+    render_ratio: f32,
+) -> vec3f {
+    var color = background;
+
+    if (render_ratio <= 0.0) {
+        return color;
+    }
+
+    for (
+        var index = 0u;
+        index < arrayLength(&scene_particles);
+        index += 1u
+    ) {
+        let particle = scene_particles[index];
+        let direction_length = length(particle.headlight_direction);
+
+        if (direction_length == 0.0) {
+            continue;
+        }
+
+        let forward = particle.headlight_direction / direction_length;
+        let diameter = particle.radius * 2.0;
+
+        for (var step = 0u; step < 16u; step += 1u) {
+            let beam_size = f32(step) * diameter;
+            let center = particle.center + forward * beam_size;
+            let radius = beam_size * 0.5 * render_ratio;
+            let offset = point - center;
+
+            if (
+                radius > 0.0 &&
+                dot(offset, offset) <= radius * radius
+            ) {
+                color = mix(
+                    color,
+                    vec3f(1.0, 136.0 / 255.0, 0.0),
+                    16.0 / 255.0,
+                );
+            }
+        }
+    }
+
+    return color;
+}
+
 struct LinkData {
     a: vec2f,
     b: vec2f,

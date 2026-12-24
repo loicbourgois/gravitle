@@ -127,6 +127,10 @@ Links are of size 10 by default
 two particles of size 10 linked together should barely touch
 
 
+### Light
+Light from headlight should be rendered under armor
+
+
 ### Link
 The link is made of the dominant material.
 eg:
