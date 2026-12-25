@@ -1,0 +1,60 @@
+link_render_ratio: 0.55
+particle_render_ratio: 1.0
+
+# default values
+param_1: 1.23237527114967
+param_2: 2.0648590021692
+param_3: 0.287533893709328
+
+
+booster:
+#   # exception to the general rule
+#   color: "#aaf"
+  # color: "#88d"
+  # color: "#fa0"
+
+# Three animated layers forming a tapered hot flame.
+exhaust:
+  # scales all distance_1, to extand or retract the whole flame
+  distance_1_ratio: 1.5
+exhaust_1:
+  size:       0.825539568345324
+  distance_1: 3.3273381294964
+  distance_2: 1.5
+  # color:      "#f86" yellow
+exhaust_2:
+  size:       1.02356115107914
+  distance_1: 1.18345323741007
+  distance_2: 1.5
+#   color:      "#fa6" orange
+# exhaust_3:
+#   size:       0.35
+#   distance_1: 8.75
+#   distance_2: 1.0
+#   color:      "#ff6"
+
+
+# Topmost entries first.
+# Starlight draws ship bodies before core, headlight, armor, and booster links.
+render_order:
+  - link/booster
+  - link/armor
+  - link/headlight
+  - link/core
+  - particle/headlight
+  - particle/core
+  - particle/armor
+  - particle/booster
+  - particle/iron
+  - link/iron
+  - particle/copper
+  - link/copper
+
+# Earlier materials dominate links.
+link_priority:
+  - core
+  - armor
+  - headlight
+  - booster
+  - iron
+  - copper

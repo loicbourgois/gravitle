@@ -1,0 +1,23 @@
+commands:
+  - g code            ~/github.com/loicbourgois/gravitle/wip/cli/commands/review/wip.yml
+  - g review          ~/github.com/loicbourgois/gravitle/wip/cli/commands/review/wip.yml
+  - g thorough review ~/github.com/loicbourgois/gravitle/wip/cli/commands/review/wip.yml
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+references:
+  - file://./../../../../../gravitle/cli/src/commands/code/mod.rs
+specifications:
+  - file://./../../../../../gravitle/specifications/cli/commands/review/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/README.md
+implementation:
+  - file://./../../../../../gravitle/cli/src/commands/review/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/review/prompt.md
+  - file://./../../../../../gravitle/cli/src/openrouter/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/mod.rs
+  - file://./../../../../../gravitle/cli/src/main.rs
+  - file://./../../../../../gravitle/cli/Cargo.toml
+  - file://./../../../../../gravitle/cli/src/logging.rs
+logs:
+  - file://./../../../../../gravitle/logs/lint.log
+rules:
+  - n/a

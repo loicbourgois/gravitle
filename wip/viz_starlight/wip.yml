@@ -1,0 +1,69 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  - openrouter/mistral/mistralai/mistral-5-flash/high
+references:
+  - file://./../../../gravitle/generate/blueprint/thing.py
+  - file://./../../../gravitle/front/starlight/draw_particles.js
+  - file://./../../../gravitle/front/starlight/draw_particles.md
+specifications:
+  - file://./../../../gravitle/specifications/viz/001_starlight.md
+implementation:
+  - file://./../../../gravitle/viz/front/blueprint/001/shape.txt
+  - file://./../../../gravitle/viz/front/blueprint/001/size.txt
+  - file://./../../../gravitle/viz/front/blueprint/002/shape.txt
+  - file://./../../../gravitle/viz/front/blueprint/002/size.txt
+  - file://./../../../gravitle/viz/front/blueprint/003/shape.txt
+  - file://./../../../gravitle/viz/front/blueprint/003/size.txt
+  - file://./../../../gravitle/viz/front/blueprint/004/shape.txt
+  - file://./../../../gravitle/viz/front/blueprint/004/size.txt
+
+  - file://./../../../gravitle/viz/front/materials/armor.yml
+  - file://./../../../gravitle/viz/front/materials/booster.yml
+  - file://./../../../gravitle/viz/front/materials/copper.yml
+  - file://./../../../gravitle/viz/front/materials/core.yml
+  - file://./../../../gravitle/viz/front/materials/headlight.yml
+  - file://./../../../gravitle/viz/front/materials/iron.yml
+
+  - file://./../../../gravitle/viz/front/render/001/fragment.wgsl
+  - file://./../../../gravitle/viz/front/render/001/config.yml
+  # - file://./../../../gravitle/viz/front/render/002/fragment.wgsl
+  # - file://./../../../gravitle/viz/front/render/002/config.yml
+  # - file://./../../../gravitle/viz/front/render/004/fragment.wgsl
+  # - file://./../../../gravitle/viz/front/render/004/config.yml
+  # - file://./../../../gravitle/viz/front/render/005/fragment.wgsl
+  # - file://./../../../gravitle/viz/front/render/005/config.yml
+
+  # - file://./../../../gravitle/viz/front/render/011/config.yml
+  # - file://./../../../gravitle/viz/front/render/011/fragment.wgsl
+  # - file://./../../../gravitle/viz/front/render/011/vertex.wgsl
+  
+  # - file://./../../../gravitle/viz/front/render/030/fragment.wgsl
+  # - file://./../../../gravitle/viz/front/render/030/config.yml
+  # - file://./../../../gravitle/viz/front/render/031/fragment.wgsl
+  # - file://./../../../gravitle/viz/front/render/031/config.yml
+
+
+  # - file://./../../../gravitle/viz/front/index.css
+  # - file://./../../../gravitle/viz/front/index.html
+  # - file://./../../../gravitle/viz/front/index.js
+  - file://./../../../gravitle/viz/front/blueprint_transformer.js
+  # - file://./../../../gravitle/viz/front/link.js
+  # - file://./../../../gravitle/viz/front/link.wgsl
+  # - file://./../../../gravitle/viz/front/main.wgsl
+  - file://./../../../gravitle/viz/front/particle.js
+  - file://./../../../gravitle/viz/front/particle.wgsl
+  # - file://./../../../gravitle/viz/front/config.yml
+  # - file://./../../../gravitle/viz/front/debug.wgsl
+  - file://./../../../gravitle/viz/front/graphics.js
+  # - file://./../../../gravitle/viz/front/editor.js
+  
+  # - file://./../../../gravitle/viz/server/main.py
+  # - file://./../../../gravitle/viz/server/main.sh
+  # - file://./../../../gravitle/viz/server/requirements.txt
+
+  # - file://./../../../gravitle/viz/docker-compose.yml
+
+  # - file://./../../../gravitle/viz/README.md
+
+rules:
+  - n/a

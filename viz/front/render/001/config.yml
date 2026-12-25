@@ -1,0 +1,38 @@
+link_render_ratio: 0.75
+particle_render_ratio: 1.0
+
+# Size multiplies the booster diameter.
+# Distance = distance_1 + Math.random() * distance_2, in Viz world units.
+exhaust_1:
+  size:       0.9
+  distance_1: 5.0
+  distance_2: 1.0
+exhaust_2:
+  size:       0.7
+  distance_1: 7.0
+  distance_2: 3.0
+
+# Topmost entries first.
+# Starlight draws ship bodies before core, headlight, armor, and booster links.
+render_order:
+  - link/booster
+  - link/armor
+  - link/headlight
+  - link/core
+  - particle/headlight
+  - particle/core
+  - particle/armor
+  - particle/booster
+  - particle/iron
+  - link/iron
+  - particle/copper
+  - link/copper
+
+# Earlier materials dominate links.
+link_priority:
+  - core
+  - armor
+  - headlight
+  - booster
+  - iron
+  - copper

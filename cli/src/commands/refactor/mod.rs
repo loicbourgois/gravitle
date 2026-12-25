@@ -1,0 +1,347 @@
+use crate::logging::CommandLog;
+use serde_json::Value;
+use std::{
+    collections::HashSet,
+    error::Error,
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+enum ResponseStatus {
+    Error,
+    MissingContext,
+    Review,
+    Ok,
+}
+
+impl ResponseStatus {
+    fn parse(response: &str) -> Self {
+        let status = response
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or_default()
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect::<String>()
+            .to_lowercase();
+
+        match status.as_str() {
+            "missingcontext" => Self::MissingContext,
+            "review" => Self::Review,
+            "ok" => Self::Ok,
+            _ => Self::Error,
+        }
+    }
+
+    fn symbol(&self) -> &'static str {
+        match self {
+            Self::Error => "❌",
+            Self::MissingContext => "⚠️",
+            Self::Review => "👀",
+            Self::Ok => "✅",
+        }
+    }
+}
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+struct Model {
+    router: Option<String>,
+    provider: String,
+    model: String,
+    reasoning: String,
+}
+
+impl Model {
+    fn parse(value: &str) -> Result<Self> {
+        let parts: Vec<_> = value.split('/').collect();
+
+        if parts.iter().any(|part| {
+            part.is_empty()
+                || matches!(*part, "." | "..")
+                || !part
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-._".contains(&byte))
+        }) {
+            return Err(format!("Invalid model route: {value}").into());
+        }
+
+        match parts.as_slice() {
+            ["openrouter", provider, namespace, model, reasoning] => Ok(Self {
+                router: Some("openrouter".into()),
+                provider: (*provider).into(),
+                model: format!("{namespace}/{model}"),
+                reasoning: (*reasoning).into(),
+            }),
+            ["openai", model, reasoning] => Ok(Self {
+                router: None,
+                provider: "openai".into(),
+                model: (*model).into(),
+                reasoning: (*reasoning).into(),
+            }),
+            _ => Err(format!("Unsupported model route: {value}").into()),
+        }
+    }
+
+    fn short_name(&self) -> &str {
+        self.model.rsplit('/').next().unwrap_or(&self.model)
+    }
+
+    fn call(&self, prompt: &str) -> Result<String> {
+        if self.router.as_deref() == Some("openrouter") {
+            return crate::openrouter::call_openrouter_routed(
+                &crate::openrouter::openrouter_api_key()?,
+                &self.provider,
+                &self.model,
+                &self.reasoning,
+                prompt,
+            );
+        }
+
+        crate::openrouter::call_openai(&self.model, &self.reasoning, prompt)
+    }
+}
+
+pub fn run(path: &str) -> ExitCode {
+    let mut log = match CommandLog::open("refactor") {
+        Ok(log) => log,
+        Err(error) => {
+            eprintln!(
+                "{}",
+                CommandLog::timestamped_message(&format!("[ end ] failure: {error}"))
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match generate(Path::new(path), &mut log) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            crate::logging::record(&format!("Refactor failed: {error}"));
+
+            let message = format!("[ end ] failure: {error}");
+            if log.message(&message).is_err() {
+                eprintln!("{}", CommandLog::timestamped_message(&message));
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn strings(document: &Value, field: &str, required: bool) -> Result<Vec<String>> {
+    let Some(value) = document.get(field) else {
+        return if required {
+            Err(format!("Missing YAML field: {field}").into())
+        } else {
+            Ok(Vec::new())
+        };
+    };
+
+    let values = value
+        .as_array()
+        .ok_or_else(|| format!("{field} must be a list"))?;
+
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned)
+                .ok_or_else(|| format!("{field} entries must be nonempty strings").into())
+        })
+        .collect()
+}
+
+fn appended_path(path: &Path, suffix: &str) -> PathBuf {
+    let mut result: OsString = path.as_os_str().to_owned();
+    result.push(suffix);
+    PathBuf::from(result)
+}
+
+fn render_prompt(template: &str, replacements: &[(&str, &str)]) -> String {
+    let mut rendered = String::new();
+    let mut remaining = template;
+
+    while let Some(index) = remaining.find('{') {
+        rendered.push_str(&remaining[..index]);
+        remaining = &remaining[index..];
+
+        if let Some(&(placeholder, value)) = replacements
+            .iter()
+            .find(|&&(placeholder, _)| remaining.starts_with(placeholder))
+        {
+            rendered.push_str(value);
+            remaining = &remaining[placeholder.len()..];
+        } else {
+            rendered.push('{');
+            remaining = &remaining[1..];
+        }
+    }
+
+    rendered.push_str(remaining);
+    rendered
+}
+
+fn load_implementation(base: &Path, inputs: &[String]) -> Result<String> {
+    let mut implementation = String::new();
+
+    for input in inputs {
+        let source = base.join(input.strip_prefix("file://").unwrap_or(input));
+        let contents = fs::read_to_string(&source).map_err(|error| {
+            format!(
+                "Could not read implementation input {input:?} (resolved to {}): {error}",
+                source.display()
+            )
+        })?;
+
+        let fence = "`".repeat(
+            contents
+                .split(|character| character != '`')
+                .map(str::len)
+                .max()
+                .unwrap_or(0)
+                .max(2)
+                + 1,
+        );
+
+        implementation.push_str(&format!(
+            "## implementation: {input}\n\n{fence}\n{contents}\n{fence}\n\n"
+        ));
+    }
+
+    Ok(implementation)
+}
+
+fn generate(path: &Path, log: &mut CommandLog) -> Result<()> {
+    log.message(&format!("[start] g refactor {}", path.display()))?;
+
+    let document: Value = serde_yaml::from_str(&fs::read_to_string(path)?)?;
+
+    if !document.is_object() {
+        return Err("WIP YAML must be a mapping".into());
+    }
+
+    let models = strings(&document, "models", true)?
+        .iter()
+        .map(|value| Model::parse(value))
+        .collect::<Result<Vec<_>>>()?;
+
+    if models.is_empty() {
+        return Err("models must contain at least one model".into());
+    }
+
+    let mut output_names = HashSet::new();
+    for model in &models {
+        if !output_names.insert(model.short_name().to_owned()) {
+            return Err(format!(
+                "Models have colliding response filenames: {}",
+                model.short_name()
+            )
+            .into());
+        }
+    }
+
+    let inputs = strings(&document, "implementation", true)?;
+    if inputs.is_empty() {
+        return Err("implementation must contain at least one file".into());
+    }
+
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    let implementation = load_implementation(base, &inputs)?;
+    let rules = strings(&document, "rules", false)?.join("\n");
+    let prompt = render_prompt(
+        include_str!("prompt.md"),
+        &[
+            ("{files_implementation}", implementation.as_str()),
+            ("{rules}", rules.as_str()),
+        ],
+    );
+    let prompt_path = appended_path(path, ".rfp.md");
+
+    fs::write(&prompt_path, &prompt)?;
+    log.message(&format!("[ wip ] writing {}", prompt_path.display()))?;
+
+    generate_responses(path, &models, &prompt, log)?;
+
+    log.message("[ end ] success")?;
+    Ok(())
+}
+
+fn generate_response(
+    path: &Path,
+    model: &Model,
+    prompt: &str,
+) -> Result<(PathBuf, ResponseStatus)> {
+    let response = model.call(prompt)?;
+    let status = ResponseStatus::parse(&response);
+    let response_path = appended_path(path, &format!(".rfr.{}.md", model.short_name()));
+
+    fs::write(&response_path, response)
+        .map_err(|error| format!("Could not write {}: {error}", response_path.display()))?;
+
+    Ok((response_path, status))
+}
+
+fn generate_responses(
+    path: &Path,
+    models: &[Model],
+    prompt: &str,
+    log: &mut CommandLog,
+) -> Result<()> {
+    std::thread::scope(|scope| -> Result<()> {
+        let mut workers = Vec::with_capacity(models.len());
+
+        for model in models {
+            let route = format!("{}/{}/{}", model.provider, model.model, model.reasoning);
+            let route = match &model.router {
+                Some(router) => format!("{router}/{route}"),
+                None => route,
+            };
+
+            log.message(&format!("[ wip ] asking {route}"))?;
+
+            let worker = scope.spawn(move || {
+                generate_response(path, model, prompt).map_err(|error| error.to_string())
+            });
+
+            workers.push((model, worker));
+        }
+
+        let mut failures = Vec::new();
+
+        for (model, worker) in workers {
+            match worker
+                .join()
+                .unwrap_or_else(|_| Err("Request worker panicked".to_owned()))
+            {
+                Ok((response_path, status)) => {
+                    log.message(&format!(
+                        "[ wip ] {} {}",
+                        status.symbol(),
+                        response_path.display()
+                    ))?;
+
+                    if matches!(status, ResponseStatus::Error) {
+                        failures.push(format!(
+                            "{}: response reports ERROR or has an unparseable status",
+                            model.short_name()
+                        ));
+                    }
+                }
+                Err(error) => {
+                    failures.push(format!("{}: {error}", model.short_name()));
+                }
+            }
+        }
+
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("\n").into())
+        }
+    })
+}

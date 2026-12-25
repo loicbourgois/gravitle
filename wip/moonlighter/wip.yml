@@ -1,0 +1,17 @@
+code: g todo ~/github.com/loicbourgois/gravitle/wip/moonlighter/wip.yml
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+specifications:
+  - file://./../../../gravitle/front/moonlighter/specifications/README.md
+  - file://./../../../gravitle/front/moonlighter/specifications/logic.md
+implementation:
+  - file://./../../../gravitle/front/moonlighter/engine/src/world/mod.rs
+  - file://./../../../gravitle/front/moonlighter/engine/src/world/pressure.rs
+  - file://./../../../gravitle/front/moonlighter/engine/src/world/progress.rs
+  - file://./../../../gravitle/front/moonlighter/engine/src/world/moon_solid.rs
+  - file://./../../../gravitle/front/moonlighter/engine/src/world/electricity.rs
+  - file://./../../../gravitle/front/moonlighter/engine/src/world/moon_dust.rs
+  - file://./../../../gravitle/front/moonlighter/engine/src/particle.rs
+  - file://./../../../gravitle/front/moonlighter/engine/src/world/reset.rs
+rules:
+  - n/a

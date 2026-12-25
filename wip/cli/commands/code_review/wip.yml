@@ -1,0 +1,23 @@
+models:
+  # - openrouter/mistral/z-ai/glm-5.4/minimal
+  # - openrouter/mistral/z-ai/glm-5.4/high
+  # - openrouter/mistral/z-ai/glm-5.3/high
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+references: []
+specifications:
+  - file://./../../../../../gravitle/specifications/cli/commands/code_review/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/README.md
+  - file://./../../../../../gravitle/specifications/cli/README.md
+implementation:
+  - file://./../../../../../gravitle/cli/src/commands/code_review/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/code_review/prompt.md
+  - file://./../../../../../gravitle/cli/src/openrouter/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/mod.rs
+  - file://./../../../../../gravitle/cli/src/main.rs
+  - file://./../../../../../gravitle/cli/src/logging.rs
+  - file://./../../../../../gravitle/cli/Cargo.toml
+logs:
+  - file://./../../../../../gravitle/logs/lint.log
+rules:
+  - n/a

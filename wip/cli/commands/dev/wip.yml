@@ -1,0 +1,21 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+specifications:
+  - file://./../../../../../gravitle/specifications/g_dev.md
+implementation:
+  - file://./../../../../../gravitle/cli/src/main.rs
+  - file://./../../../../../gravitle/docker-compose.yml
+  - file://./../../../../../gravitle/cli/scripts/watch.sh
+  - file://./../../../../../gravitle/cli/scripts/watch.py
+  - file://./../../../../../gravitle/cli/scripts/dev.py
+  - file://./../../../../../gravitle/cli/scripts/install.sh
+  - file://./../../../../../gravitle/front/moonlighter/scripts/watch.dockerfile
+  - file://./../../../../../gravitle/front/moonlighter/scripts/watch.sh
+  - file://./../../../../../gravitle/front/moonlighter/scripts/build_dev.sh
+  - file://./../../../../../gravitle/nginx/local.conf
+  - file://./../../../../../gravitle/cli/src/config.yml
+logs:
+  - file://./../../../../../gravitle/logs/front.log
+  - file://./../../../../../gravitle/logs/moonlighter.log
+rules:
+  - n/a

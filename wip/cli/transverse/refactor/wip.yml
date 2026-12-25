@@ -1,0 +1,21 @@
+about: |
+  Used to refactor code across different commands.
+ignore:
+  flag: true
+  code: true
+models:
+  # - openrouter/mistral/z-ai/glm-5.4/minimal
+  # - openrouter/mistral/z-ai/glm-5.4/high
+  # - openrouter/mistral/z-ai/glm-5.3/high
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+implementation:
+  - file://./../../../../../gravitle/cli/src/commands/code/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/flag/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/code_review/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/refactor/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/review/mod.rs
+  - file://./../../../../../gravitle/cli/src/openrouter/mod.rs
+  - file://./../../../../../gravitle/cli/src/logging.rs
+rules:
+  - n/a
