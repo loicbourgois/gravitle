@@ -73,10 +73,28 @@ function Game({
 			this.key_bindings.get(k).add(idx);
 		}
 	}
+	let audio_setup = null;
+	const pending_keys = new Map();
 	document.addEventListener("keydown", async (e) => {
 		if (this.audio === null) {
 			this.audio = new Audio();
-			await this.audio.setup(booster_ids);
+			// Held keys should work even if sound is unavailable.
+			const finish_setup = () => {
+				audio_setup = null;
+			};
+			audio_setup = this.audio
+				.setup(booster_ids)
+				.then(finish_setup, finish_setup);
+		}
+		if (audio_setup && this.key_bindings.has(e.key)) {
+			// Only keep the key and a unique identity for this press.
+			e = { key: e.key };
+			pending_keys.set(e.key, e);
+			await audio_setup;
+			if (pending_keys.get(e.key) !== e) {
+				return;
+			}
+			pending_keys.delete(e.key);
 		}
 		if (this.key_bindings.get(e.key)) {
 			for (let idx of this.key_bindings.get(e.key)) {
@@ -104,6 +122,7 @@ function Game({
 	});
 	document.addEventListener("keyup", (e) => {
 		if (this.key_bindings.get(e.key)) {
+			pending_keys.delete(e.key);
 			for (let idx of this.key_bindings.get(e.key)) {
 				this.worlds[0].set_cell_activated(idx, 0);
 				this.audio.deactivate(idx);
