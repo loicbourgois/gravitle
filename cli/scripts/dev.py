@@ -60,9 +60,7 @@ def load_docker_log_limits():
         key = f"docker_{service}"
         limit = settings.get(key)
         if type(limit) is not int or limit < 0:
-            raise ValueError(
-                f"log_lines_in_file.{key} must be a non-negative integer"
-            )
+            raise ValueError(f"log_lines_in_file.{key} must be a non-negative integer")
         limits[service] = limit
 
     return limits
@@ -91,10 +89,7 @@ def _persist_log_output(path, output, log_limit):
             existing = ""
 
         lines = deque(
-            (
-                format_dev_log_paths(line) + "\n"
-                for line in existing.splitlines()
-            ),
+            (format_dev_log_paths(line) + "\n" for line in existing.splitlines()),
             maxlen=log_limit,
         )
         lines.extend(output.splitlines(keepends=True))
@@ -218,9 +213,7 @@ def _forward_watch_events(fifo_fd, processes):
         pending += data
         while b"\n" in pending:
             line, pending = pending.split(b"\n", 1)
-            log_message(
-                f"[watch] {line.decode('utf-8', errors='replace')}"
-            )
+            log_message(f"[watch] {line.decode('utf-8', errors='replace')}")
 
 
 def run_worker(lock_fd, fifo_fd, log_limits):
@@ -353,9 +346,7 @@ def stop_session(compose):
         lambda: run_checked(["zsh", str(WATCH_SCRIPT), "stop"]),
         stop_worker,
         remove_fifo,
-        lambda: run_checked(
-            [*compose, "rm", "--stop", "--force", *SERVICES]
-        ),
+        lambda: run_checked([*compose, "rm", "--stop", "--force", *SERVICES]),
     ):
         try:
             cleanup()
@@ -423,9 +414,7 @@ def _wait_for_session(worker, compose):
     finally:
         with CONTROL_PATH.open("a+") as control:
             fcntl.flock(control.fileno(), fcntl.LOCK_EX)
-            active_pid = WORKER_LOCK_PATH.read_text(
-                encoding="utf-8"
-            ).strip()
+            active_pid = WORKER_LOCK_PATH.read_text(encoding="utf-8").strip()
 
             # A repeated invocation may already own the replacement session.
             if active_pid == str(worker.pid):
@@ -486,7 +475,6 @@ def main():
 
     worker = _start_session(compose)
     return _wait_for_session(worker, compose)
-
 
 
 if __name__ == "__main__":

@@ -26,9 +26,7 @@ def _normalize_color(color, name):
         r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})",
         color,
     ):
-        raise ValueError(
-            f"{name}.color must be a #RGB or #RRGGBB color."
-        )
+        raise ValueError(f"{name}.color must be a #RGB or #RRGGBB color.")
     digits = color[1:].lower()
     if len(digits) == 3:
         digits = "".join(character * 2 for character in digits)
@@ -46,14 +44,19 @@ def _load_materials(config):
     render_order = _render_order_indexes(config)
     link_priority = {
         name: index
-        for index, name in enumerate(config.get("link_priority", [
-            "core",
-            "armor",
-            "headlight",
-            "booster",
-            "iron",
-            "copper",
-        ]))
+        for index, name in enumerate(
+            config.get(
+                "link_priority",
+                [
+                    "core",
+                    "armor",
+                    "headlight",
+                    "booster",
+                    "iron",
+                    "copper",
+                ],
+            )
+        )
     }
 
     materials = [
@@ -91,9 +94,7 @@ def _load_exhaust(config):
             "color": "#ffaa00",
         },
     }
-    distance_1_ratio = float(
-        (config.get("exhaust") or {}).get("distance_1_ratio", 1.0)
-    )
+    distance_1_ratio = float((config.get("exhaust") or {}).get("distance_1_ratio", 1.0))
     _validate_finite_number(
         distance_1_ratio,
         "exhaust.distance_1_ratio",
@@ -101,9 +102,7 @@ def _load_exhaust(config):
 
     render_order = _render_order_indexes(config)
     layers = set(defaults) | {
-        name
-        for name in config
-        if re.fullmatch(r"exhaust_[1-9][0-9]*", name)
+        name for name in config if re.fullmatch(r"exhaust_[1-9][0-9]*", name)
     }
     exhaust = {"distance_1_ratio": distance_1_ratio}
 
@@ -122,10 +121,7 @@ def _load_exhaust(config):
             _validate_finite_number(value, f"{layer}.{name}")
             values[name] = value
 
-        maximum = (
-            values["distance_1"] * distance_1_ratio
-            + values["distance_2"]
-        )
+        maximum = values["distance_1"] * distance_1_ratio + values["distance_2"]
         if not math.isfinite(maximum):
             raise ValueError(f"{layer} maximum distance must be finite.")
 
@@ -137,16 +133,12 @@ def _load_exhaust(config):
 
 
 def catalog(request):
-    config = yaml.safe_load(
-        (FRONT / "config.yml").read_text(encoding="utf-8")
-    ) or {}
+    config = yaml.safe_load((FRONT / "config.yml").read_text(encoding="utf-8")) or {}
     defaults = config.get("default", {})
 
     renderers = [
         path.parent.name
-        for path in sorted(
-            (FRONT / "render").glob("[0-9][0-9][0-9]/fragment.wgsl")
-        )
+        for path in sorted((FRONT / "render").glob("[0-9][0-9][0-9]/fragment.wgsl"))
         if path.is_file()
     ]
     blueprints = [
@@ -162,26 +154,21 @@ def catalog(request):
         default_renderer = next(iter(renderers), "")
 
     requested_renderer = request.query_params.get("renderer")
-    if (
-        requested_renderer is not None
-        and requested_renderer not in renderers
-    ):
+    if requested_renderer is not None and requested_renderer not in renderers:
         return JSONResponse(
             {"error": "Unknown renderer."},
             status_code=404,
         )
 
     renderer = (
-        requested_renderer
-        if requested_renderer is not None
-        else default_renderer
+        requested_renderer if requested_renderer is not None else default_renderer
     )
     renderer_config_path = FRONT / "render" / renderer / "config.yml"
     renderer_config = {}
     if renderer and renderer_config_path.is_file():
-        renderer_config = yaml.safe_load(
-            renderer_config_path.read_text(encoding="utf-8")
-        ) or {}
+        renderer_config = (
+            yaml.safe_load(renderer_config_path.read_text(encoding="utf-8")) or {}
+        )
 
     # Front configuration overrides renderer defaults.
     config = {**renderer_config, **config}
@@ -210,24 +197,26 @@ def catalog(request):
     materials = _load_materials(config)
     blueprint = str(defaults.get("blueprint", "")).zfill(3)
 
-    return JSONResponse({
-        "renderers": renderers,
-        "blueprints": blueprints,
-        "materials": materials,
-        "link_render_ratio": link_render_ratio,
-        "particle_render_ratio": particle_render_ratio,
-        "link_size": link_size,
-        "parameters": parameters,
-        "exhaust": exhaust,
-        "default": {
-            "blueprint": (
-                blueprint
-                if blueprint in blueprints
-                else next(iter(blueprints), None)
-            ),
-            "renderer": default_renderer or None,
-        },
-    })
+    return JSONResponse(
+        {
+            "renderers": renderers,
+            "blueprints": blueprints,
+            "materials": materials,
+            "link_render_ratio": link_render_ratio,
+            "particle_render_ratio": particle_render_ratio,
+            "link_size": link_size,
+            "parameters": parameters,
+            "exhaust": exhaust,
+            "default": {
+                "blueprint": (
+                    blueprint
+                    if blueprint in blueprints
+                    else next(iter(blueprints), None)
+                ),
+                "renderer": default_renderer or None,
+            },
+        }
+    )
 
 
 def version(request):
@@ -248,17 +237,21 @@ def version(request):
         except FileNotFoundError:
             continue
 
-        state.append([
-            path.relative_to(ROOT).as_posix(),
-            metadata.st_mtime_ns,
-            metadata.st_size,
-        ])
+        state.append(
+            [
+                path.relative_to(ROOT).as_posix(),
+                metadata.st_mtime_ns,
+                metadata.st_size,
+            ]
+        )
 
     return JSONResponse(state, headers={"Cache-Control": "no-store"})
 
 
-app = Starlette(routes=[
-    Route("/api/catalog", catalog),
-    Route("/api/version", version),
-    Mount("/", app=StaticFiles(directory=FRONT, html=True)),
-])
+app = Starlette(
+    routes=[
+        Route("/api/catalog", catalog),
+        Route("/api/version", version),
+        Mount("/", app=StaticFiles(directory=FRONT, html=True)),
+    ]
+)

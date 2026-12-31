@@ -118,7 +118,7 @@ const get_booster_v4 = (audio_context) => {
 function Audio() {}
 Audio.prototype.setup = async function (booster_ids) {
 	const audio_context = new AudioContext();
-	await audio_context.audioWorklet.addModule("/chrono/noise-processor.js");
+	await audio_context.audioWorklet.addModule("/starlight/noise-processor.js");
 	const compressor = audio_context.createDynamicsCompressor();
 	compressor.threshold.setValueAtTime(-10, audio_context.currentTime); // dB value where compression starts
 	compressor.knee.setValueAtTime(10, audio_context.currentTime); // How smoothly the curve transitions

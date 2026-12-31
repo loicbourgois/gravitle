@@ -58,8 +58,7 @@ def stop_process_group(lock):
     while not try_lock(lock):
         if time.monotonic() >= deadline:
             raise TimeoutError(
-                f"Worker process group {pid} did not release its lock "
-                "after SIGKILL"
+                f"Worker process group {pid} did not release its lock after SIGKILL"
             )
         time.sleep(0.1)
 
@@ -185,9 +184,11 @@ def log_message(message):
         lines = deque(maxlen=LOG_LIMIT)
     events = []
     for line in format_log_paths(message).splitlines():
-        timestamp = datetime.now(timezone.utc).isoformat(
-            timespec="seconds"
-        ).replace("+00:00", "Z")
+        timestamp = (
+            datetime.now(timezone.utc)
+            .isoformat(timespec="seconds")
+            .replace("+00:00", "Z")
+        )
         event = f"{timestamp} {line}\n"
         lines.append(event)
         events.append(event)
@@ -213,10 +214,7 @@ def snapshot():
             name
             for name in directories
             if name not in {".git", "__pycache__"}
-            and not (
-                Path(root) == CLI_DIR
-                and name in {"target", "logs"}
-            )
+            and not (Path(root) == CLI_DIR and name in {"target", "logs"})
         ]
 
         for name in files:
@@ -283,9 +281,7 @@ def watch(lock_fd):
                 format_changed = (
                     rust_inputs_changed or "scripts/format.sh" in changed_names
                 )
-                lint_changed = (
-                    rust_inputs_changed or "scripts/lint.sh" in changed_names
-                )
+                lint_changed = rust_inputs_changed or "scripts/lint.sh" in changed_names
 
                 # Preserve edits made during formatting, linting, or installation.
                 previous = current
@@ -306,8 +302,7 @@ def watch(lock_fd):
 
 def is_generated_todo_output(name):
     return (
-        name.endswith(".t.p.md")
-        or re.search(r"\.t\.r\.[^/]+\.md\Z", name) is not None
+        name.endswith(".t.p.md") or re.search(r"\.t\.r\.[^/]+\.md\Z", name) is not None
     )
 
 

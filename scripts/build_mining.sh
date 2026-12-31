@@ -17,7 +17,7 @@ cp -r $HOME/github.com/loicbourgois/gravitle/gravithrust/pkg/ $HOME/github.com/l
 rm $HOME/github.com/loicbourgois/gravitle/front/mining/gravithrust/package.json
 rm $HOME/github.com/loicbourgois/gravitle/front/mining/gravithrust/LICENSE
 rm $HOME/github.com/loicbourgois/gravitle/front/mining/gravithrust/README.md
-docker run --rm -u `id -u`:`id -g` -v $HOME/github.com/loicbourgois/gravitle/gravithrust:/data minlag/mermaid-cli --width 5000 --height 5000 -i alchemy.mmd -o alchemy.png -t dark -b black || true
-docker run --rm -u `id -u`:`id -g` -v $HOME/github.com/loicbourgois/gravitle/gravithrust:/data minlag/mermaid-cli --width 5000 --height 5000 -i alchemy.mmd -o alchemy.svg -t dark -b black || true
+docker run --rm -u `id -u`:`id -g` -v $HOME/github.com/loicbourgois/gravitle/gravithrust:/data minlag/mermaid-cli --size 5000 -i alchemy.mmd -o alchemy.png -t dark -b black || true
+docker run --rm -u `id -u`:`id -g` -v $HOME/github.com/loicbourgois/gravitle/gravithrust:/data minlag/mermaid-cli --size 5000 -i alchemy.mmd -o alchemy.svg -t dark -b black || true
 ELAPSED_TIME=$(($SECONDS - $START_TIME))
 echo "# Build - end - $ELAPSED_TIME s"

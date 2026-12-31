@@ -14,7 +14,7 @@ $HOME/github.com/loicbourgois/gravitle/scripts/build_cli.sh
 
 
 ## Release
-1. Run `$HOME/github.com/loicbourgois/gravitle/release.sh`
+1. Run `$HOME/github.com/loicbourgois/gravitle/scripts/release.sh`
 2. Push
 3. Merge PR via https://github.com/loicbourgois/gravitle/pulls
 4. Wait for action to complete at https://github.com/loicbourgois/gravitle/actions 
