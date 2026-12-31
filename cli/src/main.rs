@@ -41,6 +41,12 @@ enum Commands {
         #[arg(short = 'a')]
         all: bool,
     },
+    /// Delete obsolete batch responses.
+    Cleanup {
+        /// List responses that would be deleted without deleting them.
+        #[arg(short = 'd', long)]
+        dry_run: bool,
+    },
     /// Generate implementation responses or review implementation.
     #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
     Code {
@@ -155,6 +161,7 @@ fn get_invocation(cli: &Cli, command_name: &str) -> String {
             reverse,
             all,
         } => commands::batch::format_invocation(*dry_run, *verbose, *reverse, *all),
+        Commands::Cleanup { dry_run } => commands::cleanup::format_invocation(*dry_run),
         Commands::Test { suite } => format!("g test {}", suite.as_str()),
         Commands::Wip {
             command: WipCommand::Status { verbose },
@@ -204,6 +211,7 @@ fn main() -> ExitCode {
 
     let command_name = match &cli.command {
         Commands::Batch { .. } => "batch",
+        Commands::Cleanup { .. } => "cleanup",
         Commands::Up => "up",
         Commands::Code {
             command: Some(CodeCommand::Review { .. }),
@@ -247,6 +255,7 @@ fn main() -> ExitCode {
             reverse,
             all,
         } => commands::batch::run(dry_run, verbose, reverse, all),
+        Commands::Cleanup { dry_run } => commands::cleanup::run(dry_run),
         Commands::Completions { shell } => run_completions(shell),
         Commands::Dev => run_dev(),
         Commands::Flag { path } => commands::flag::run(&path),

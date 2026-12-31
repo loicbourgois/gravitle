@@ -1,4 +1,5 @@
 pub mod batch;
+pub mod cleanup;
 pub mod code;
 pub mod code_review;
 pub mod flag;

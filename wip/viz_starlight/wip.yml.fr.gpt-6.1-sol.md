@@ -1,6 +1,6 @@
 # Reasoning
 
-The Starlight implementation and rendering documentation agree. Booster exhaust positions vary randomly on each render, consistent with the animation requirement. The blueprint reference imposes no conflicting rendering requirements.
+The rendering references agree. Randomized booster-exhaust positions are compatible with the specification’s animation requirement.
 
 # Executive summary
 

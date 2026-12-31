@@ -1,5 +1,8 @@
 g:
   batch: Run prioritized WIP actions up to the configured batch limit.
+  cleanup:
+    _description: Delete obsolete batch responses.
+    --dry-run: List responses that would be deleted without deleting them.
   code:
     _description: Generate implementation responses from a WIP YAML file.
     review: Review implementation from a WIP YAML file.
