@@ -1,0 +1,196 @@
+:root {
+  color-scheme: dark;
+  font-family: monospace;
+  background: #111;
+  color: #ddd;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+main {
+  display: flex;
+  flex: 1 1 0;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.renderer-editor > textarea {
+  flex: 1 1 0;
+}
+
+.renderer-editor > #status {
+  flex: 0 0 12rem;
+}
+
+#blueprint {
+  line-height: 1.5rem;
+}
+
+.blueprint-fields {
+  display: flex;
+  flex: 1 1 0;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+  line-height: 1.5rem;
+}
+
+.blueprint-fields > textarea {
+  flex: 1 1 0;
+}
+
+header,
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5ch;
+}
+
+header {
+  flex-shrink: 0;
+  background: #222;
+}
+
+button {
+  background: #333;
+  color: #ddd;
+  cursor: pointer;
+}
+
+button:hover,
+button[aria-pressed="true"] {
+  background: #555;
+  color: #fff;
+}
+
+textarea {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  resize: none;
+  background: #181818;
+  color: #ddd;
+  tab-size: 2;
+}
+
+input:focus,
+textarea:focus {
+  outline: none;
+}
+
+#viewport {
+  position: relative;
+  display: flex;
+  flex: 2 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+#fps {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: #111c;
+  pointer-events: none;
+}
+
+#view-controls {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 1px;
+  overflow: auto;
+  width: 16rem;
+}
+
+canvas {
+  display: block;
+  flex: 1 1 0;
+  width: 0;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+#status {
+  display: block;
+  min-height: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.2rem;
+  overflow: auto;
+  background: #222;
+}
+
+#status[data-error="true"] {
+  color: #ff9b9b;
+}
+
+#renderer-parameters {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.renderer-parameter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.parameter-buttons {
+  display: flex;
+  flex: 0 0 calc(6ch + 1px);
+  flex-wrap: wrap;
+  gap: 1px;
+}
+
+.parameter-buttons > button {
+  flex: 0 0 3ch;
+}
+
+.parameter-inputs {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+}
+
+.parameter-inputs input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  background: #181818;
+  color: inherit;
+}

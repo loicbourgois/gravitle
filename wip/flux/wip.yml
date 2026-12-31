@@ -1,0 +1,18 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+ignore:
+  refactor: true
+specifications:
+  - file://./../../../gravitle/specifications/flux/README.md
+implementation:
+  - file://./../../../gravitle/front/flux/index.css
+  - file://./../../../gravitle/front/flux/index.html
+  - file://./../../../gravitle/front/flux/index.js
+  - file://./../../../gravitle/front/flux/main.wgsl
+  - file://./../../../gravitle/front/flux/config.js
+  - file://./../../../gravitle/front/flux/README.md
+logs:
+  - file://./../../../gravitle/logs/lint.log
+rules:
+  - n/a
+  

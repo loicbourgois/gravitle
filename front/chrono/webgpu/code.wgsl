@@ -7,14 +7,20 @@ const KIND_CORE = 2;
 const KIND_ASTEROID = 4;
 const KIND_UNLIGHTED = 5;
 const KIND_LIGHTED = 6;
+const KIND_HEADLIGHT = 7;
 struct Cell {
     idx: u32,
     diameter: f32,
+    // position
     p: vec2f,
+    // previous position
     pp: vec2f,
+    // new position
     np: vec2f,
+    // delta position
     dp: vec2f,
     direction: vec2f,
+    // delta velocity
     dv: vec2f,
     link_response: vec2f,
     collision_response: vec2f,
@@ -109,13 +115,16 @@ switch particle.user_kind {
         vsOut.color = vec4f(1.0, 1.0, 0.6666666666666666, 1.0);
       }
       case KIND_ASTEROID: {
-        vsOut.color = vec4f(0.7333333333333333, 0.4, 0.0, 1.0);
+        vsOut.color = vec4f(0.46222222222222226, 0.23111111111111113, 0.23111111111111113, 0.8666666666666667);
       }
       case KIND_UNLIGHTED: {
-        vsOut.color = vec4f(0.2, 0.2, 0.12, 0.2);
+        vsOut.color = vec4f(0.5377777777777777, 0.5377777777777777, 0.5377777777777777, 0.7333333333333333);
       }
       case KIND_LIGHTED: {
-        vsOut.color = vec4f(0.8666666666666667, 0.8666666666666667, 0.5777777777777777, 0.8666666666666667);
+        vsOut.color = vec4f(0.9333333333333333, 0.9333333333333333, 0.6222222222222222, 0.9333333333333333);
+      }
+      case KIND_HEADLIGHT: {
+        vsOut.color = vec4f(0.6666666666666666, 0.6666666666666666, 1.0, 1.0);
       }
   default:{}
     }
@@ -134,6 +143,9 @@ switch particle.user_kind {
       case KIND_LIGHTED: {
         vsOut.color = vec4f(0.0, 0.0, 0.0, 0.0);
       }
+      case KIND_HEADLIGHT: {
+        vsOut.color = vec4f(0.3333333333333333, 0.3333333333333333, 0.5333333333333333, 1.0);
+      }
   default:{}
     }
   }
@@ -149,7 +161,10 @@ switch particle.user_kind {
         vsOut.color = vec4f(0.5333333333333333, 0.5333333333333333, 0.3333333333333333, 1.0);
       }
       case KIND_LIGHTED: {
-        vsOut.color = vec4f(0.07111111111111111, 0.26666666666666666, 0.07111111111111111, 0.26666666666666666);
+        vsOut.color = vec4f(0.10666666666666667, 0.4, 0.10666666666666667, 0.4);
+      }
+      case KIND_HEADLIGHT: {
+        vsOut.color = vec4f(0.3333333333333333, 0.5333333333333333, 0.3333333333333333, 1.0);
       }
   default:{}
     }

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gravitle — Viz</title>
+  <link rel="stylesheet" href="index.css">
+  <script type="module" src="index.js"></script>
+</head>
+<body>
+  <main>
+    <section class="editor blueprint-editor">
+      <section id="viewport" aria-label="Blueprint preview">
+        <canvas id="canvas" aria-label="WebGPU blueprint rendering"></canvas>
+        <output id="fps" aria-label="Frames per second">0 fps</output>
+        <div id="view-controls">
+          <button
+            id="shape-debug"
+            type="button"
+            aria-controls="canvas"
+            aria-pressed="false"
+          >Shape debug</button>
+          <button
+            id="boosters"
+            type="button"
+            aria-controls="canvas"
+            aria-pressed="true"
+          >Boosters</button>
+        </div>
+      </section>
+
+      <header>
+        <label for="blueprint-shape">Blueprint</label>
+        <nav id="blueprints" aria-label="Blueprints"></nav>
+      </header>
+
+      <div class="blueprint-fields">
+        <textarea
+          id="blueprint-shape"
+          aria-label="Blueprint shape"
+          spellcheck="false"
+          wrap="off"
+        ></textarea>
+        <textarea
+          id="blueprint-size"
+          aria-label="Blueprint size"
+          spellcheck="false"
+          wrap="off"
+        ></textarea>
+      </div>
+    </section>
+
+    <section class="editor renderer-editor">
+      <header>
+        <label for="renderer">Renderer — WGSL</label>
+        <nav id="renderers" aria-label="Renderers"></nav>
+      </header>
+      <textarea id="renderer" spellcheck="false" wrap="off"></textarea>
+      <output id="status" role="status" aria-live="polite">Loading…</output>
+    </section>
+  </main>
+</body>
+</html>

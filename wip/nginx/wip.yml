@@ -1,0 +1,9 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+specifications:
+  - file://./../../../gravitle/specifications/nginx.md
+implementation:
+  - file://./../../../gravitle/docker-compose.yml
+  - file://./../../../gravitle/nginx/local.conf
+rules:
+  - n/a

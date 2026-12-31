@@ -1,0 +1,4 @@
+default:
+  blueprint: "004"
+  renderer: "011"
+link_size: 10

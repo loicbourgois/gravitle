@@ -1,11 +1,16 @@
 struct Cell {
     idx: u32,
     diameter: f32,
+    // position
     p: vec2f,
+    // previous position
     pp: vec2f,
+    // new position
     np: vec2f,
+    // delta position
     dp: vec2f,
     direction: vec2f,
+    // delta velocity
     dv: vec2f,
     link_response: vec2f,
     collision_response: vec2f,

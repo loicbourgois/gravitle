@@ -1,0 +1,11 @@
+services:
+  viz:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    working_dir: /app
+    command: ["sh", "/app/server/main.sh"]
+    environment:
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
