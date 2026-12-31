@@ -17,8 +17,8 @@ active_toolchain="$(cd "$cli_dir" && rustup show active-toolchain)"
 toolchain="${active_toolchain%% *}"
 cargo "+$toolchain" install --path "$cli_dir" --root "$HOME/.local"
 
-"$bin_dir/g" completions bash > "$bash_completion_dir/g"
-"$bin_dir/g" completions zsh > "$zsh_completion_dir/_g"
+GRAVITLE_CLI_OUTPUT_DELEGATED=1 "$bin_dir/g" completions bash > "$bash_completion_dir/g"
+GRAVITLE_CLI_OUTPUT_DELEGATED=1 "$bin_dir/g" completions zsh > "$zsh_completion_dir/_g"
 
 
 mkdir -p "$(dirname "$zshrc")"

@@ -24,25 +24,31 @@ const materialColors = new Map([
   ["booster", [1, 2 / 3, 0]],
 ]);
 
+function parseHexColor(color) {
+  return [1, 3, 5].map(start =>
+    Number.parseInt(color.slice(start, start + 2), 16) / 255,
+  );
+}
+
 export function materialColor(material, index) {
   if (material.color) {
-    return [1, 3, 5].map(start =>
-      Number.parseInt(material.color.slice(start, start + 2), 16) / 255,
-    );
+    return parseHexColor(material.color);
   }
 
   return materialColors.get(material.name) ?? colors[index % colors.length];
 }
 
 export function createParticles(device, particles, materials) {
-  const data = new Float32Array(particles.length * 10);
+  const valuesPerParticle =
+    particleLayout.arrayStride / Float32Array.BYTES_PER_ELEMENT;
+  const data = new Float32Array(particles.length * valuesPerParticle);
   const renderOrders = [];
   const animations = [];
 
   particles.forEach((particle, index) => {
     const material = materials[particle.material];
     const order = particle.renderOrder ?? material.render_order ?? -1;
-    const offset = index * 10;
+    const offset = index * valuesPerParticle;
 
     renderOrders.push(order);
     data.set([
@@ -62,7 +68,7 @@ export function createParticles(device, particles, materials) {
   });
 
   const buffer = device.createBuffer({
-    size: Math.max(40, data.byteLength),
+    size: Math.max(particleLayout.arrayStride, data.byteLength),
     usage:
       GPUBufferUsage.VERTEX |
       GPUBufferUsage.STORAGE |
@@ -110,9 +116,7 @@ export function createBoosterExhaust(
     .sort(([a], [b]) => Number(b.slice(8)) - Number(a.slice(8)))
     .map(([, layer]) => ({
       ...layer,
-      color: [1, 3, 5].map(start =>
-        Number.parseInt(layer.color.slice(start, start + 2), 16) / 255,
-      ),
+      color: parseHexColor(layer.color),
     }));
 
   for (const link of links) {

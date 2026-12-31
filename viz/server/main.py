@@ -1,3 +1,5 @@
+import math
+import re
 from pathlib import Path
 
 import yaml
@@ -5,7 +7,6 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
-import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,11 +14,36 @@ FRONT = ROOT / "front"
 SERVER = ROOT / "server"
 
 
-def _load_materials(config):
-    render_order = {
+def _validate_finite_number(value, name, *, positive=False):
+    invalid_sign = value <= 0 if positive else value < 0
+    if not math.isfinite(value) or invalid_sign:
+        requirement = "positive" if positive else "non-negative"
+        raise ValueError(f"{name} must be finite and {requirement}.")
+
+
+def _normalize_color(color, name):
+    if not isinstance(color, str) or not re.fullmatch(
+        r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})",
+        color,
+    ):
+        raise ValueError(
+            f"{name}.color must be a #RGB or #RRGGBB color."
+        )
+    digits = color[1:].lower()
+    if len(digits) == 3:
+        digits = "".join(character * 2 for character in digits)
+    return f"#{digits}"
+
+
+def _render_order_indexes(config):
+    return {
         name: index
         for index, name in enumerate(reversed(config.get("render_order", [])))
     }
+
+
+def _load_materials(config):
+    render_order = _render_order_indexes(config)
     link_priority = {
         name: index
         for index, name in enumerate(config.get("link_priority", [
@@ -45,20 +71,7 @@ def _load_materials(config):
         if "color" not in settings:
             continue
 
-        color = settings["color"]
-        if not isinstance(color, str) or not re.fullmatch(
-            r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})",
-            color,
-        ):
-            raise ValueError(
-                f"{name}.color must be a #RGB or #RRGGBB color."
-            )
-
-        digits = color[1:].lower()
-        if len(digits) == 3:
-            digits = "".join(character * 2 for character in digits)
-
-        material["color"] = f"#{digits}"
+        material["color"] = _normalize_color(settings["color"], name)
 
     return materials
 
@@ -81,15 +94,12 @@ def _load_exhaust(config):
     distance_1_ratio = float(
         (config.get("exhaust") or {}).get("distance_1_ratio", 1.0)
     )
-    if not 0 <= distance_1_ratio < float("inf"):
-        raise ValueError(
-            "exhaust.distance_1_ratio must be finite and non-negative."
-        )
+    _validate_finite_number(
+        distance_1_ratio,
+        "exhaust.distance_1_ratio",
+    )
 
-    render_order = {
-        name: index
-        for index, name in enumerate(reversed(config.get("render_order", [])))
-    }
+    render_order = _render_order_indexes(config)
     layers = set(defaults) | {
         name
         for name in config
@@ -109,33 +119,17 @@ def _load_exhaust(config):
                 raise ValueError(f"{layer}.{name} is required.")
 
             value = float(settings[name])
-            if not 0 <= value < float("inf"):
-                raise ValueError(
-                    f"{layer}.{name} must be finite and non-negative."
-                )
+            _validate_finite_number(value, f"{layer}.{name}")
             values[name] = value
 
         maximum = (
             values["distance_1"] * distance_1_ratio
             + values["distance_2"]
         )
-        if not maximum < float("inf"):
+        if not math.isfinite(maximum):
             raise ValueError(f"{layer} maximum distance must be finite.")
 
-        color = settings.get("color")
-        if not isinstance(color, str) or not re.fullmatch(
-            r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})",
-            color,
-        ):
-            raise ValueError(
-                f"{layer}.color must be a #RGB or #RRGGBB color."
-            )
-
-        digits = color[1:].lower()
-        if len(digits) == 3:
-            digits = "".join(character * 2 for character in digits)
-
-        values["color"] = f"#{digits}"
+        values["color"] = _normalize_color(settings.get("color"), layer)
         values["render_order"] = render_order.get(f"effect/{layer}", -2)
         exhaust[layer] = values
 
@@ -205,15 +199,12 @@ def catalog(request):
         ("link_render_ratio", link_render_ratio),
         ("particle_render_ratio", particle_render_ratio),
     ):
-        if not 0 <= value < float("inf"):
-            raise ValueError(f"{name} must be finite and non-negative.")
+        _validate_finite_number(value, name)
 
-    if not 0 < link_size < float("inf"):
-        raise ValueError("link_size must be finite and positive.")
+    _validate_finite_number(link_size, "link_size", positive=True)
 
     for name, value in parameters.items():
-        if not 0 < value < float("inf"):
-            raise ValueError(f"{name} must be finite and positive.")
+        _validate_finite_number(value, name, positive=True)
 
     exhaust = _load_exhaust(config)
     materials = _load_materials(config)

@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied specifications are compatible. The batch-specific exceptions for timestamps, dry-run spinners, ignored commands, and `batch_max` are stated explicitly. The reference’s `ignore.code` and `ignore.refactor` settings are permitted by the batch specification rather than contradictory to it.
+No concrete contradictions were found. Apparent conflicts are explicitly reconciled: batch logs omit terminal timestamps, `🔄` is dry-run-only with two intentional meanings, and `ignore` controls command skipping. The ordering, logging, and change-detection rules do not unambiguously impose incompatible behavior.
 
 # Executive summary
 
-No confirmed inconsistencies.
+None.
 
 # Updates
 

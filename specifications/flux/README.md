@@ -112,3 +112,10 @@ production should be spread equally
 given the same configuration, 1 solar panel should not shut down, while other are producing
 
 link are not directional: energy equalizes throughout the network
+
+
+## Misc 
+- create new files if needed
+- keep the code tight, refactor as you go
+- use camel_case
+- for markdown, no tables. use sections and lists instead

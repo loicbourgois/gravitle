@@ -1,3 +1,5 @@
+ignore:
+  refactor: true
 commands:
   - g batch
 models:
@@ -12,6 +14,8 @@ specifications:
   - file://./../../../../../gravitle/specifications/cli/README.md
 implementation:
   - file://./../../../../../gravitle/cli/src/commands/batch/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/batch/response.rs
+  - file://./../../../../../gravitle/cli/src/commands/batch/task.rs
   - file://./../../../../../gravitle/cli/src/commands/batch/config.yml
   - file://./../../../../../gravitle/cli/src/commands/mod.rs
   - file://./../../../../../gravitle/cli/src/main.rs

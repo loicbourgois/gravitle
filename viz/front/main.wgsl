@@ -24,6 +24,14 @@ struct ParticleData {
     render_only: f32,
     headlight_direction: vec2f,
 }
+fn inside_disk(
+    point: vec2f,
+    center: vec2f,
+    radius: f32,
+) -> bool {
+    let offset = point - center;
+    return radius > 0.0 && dot(offset, offset) <= radius * radius;
+}
 
 fn headlight_background(
     point: vec2f,
@@ -55,12 +63,8 @@ fn headlight_background(
             let beam_size = f32(step) * diameter;
             let center = particle.center + forward * beam_size;
             let radius = beam_size * 0.5 * render_ratio;
-            let offset = point - center;
 
-            if (
-                radius > 0.0 &&
-                dot(offset, offset) <= radius * radius
-            ) {
+            if (inside_disk(point, center, radius)) {
                 color = mix(
                     color,
                     vec3f(1.0, 136.0 / 255.0, 0.0),

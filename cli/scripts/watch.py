@@ -28,6 +28,44 @@ LOG_LIMIT = 100
 EVENT_FIFO_ENV = "GRAVITLE_WATCH_EVENT_FIFO"
 
 
+def stop_process_group(lock):
+    if try_lock(lock):
+        return False
+
+    lock.seek(0)
+    pid = int(lock.read().strip())
+    if pid <= 1:
+        raise ValueError(f"Invalid worker process group: {pid}")
+
+    def signal_group(signum):
+        try:
+            os.killpg(pid, signum)
+        except ProcessLookupError:
+            pass
+
+    signal_group(signal.SIGTERM)
+
+    deadline = time.monotonic() + 10
+    while not try_lock(lock):
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.1)
+
+    # Releasing the worker lock does not guarantee its helpers have exited.
+    signal_group(signal.SIGKILL)
+
+    deadline = time.monotonic() + 5
+    while not try_lock(lock):
+        if time.monotonic() >= deadline:
+            raise TimeoutError(
+                f"Worker process group {pid} did not release its lock "
+                "after SIGKILL"
+            )
+        time.sleep(0.1)
+
+    return True
+
+
 def publish_event(line):
     fifo = os.environ.get(EVENT_FIFO_ENV)
     if not fifo:
@@ -42,28 +80,61 @@ def publish_event(line):
 
     try:
         data = line.encode("utf-8", errors="replace")
-        # Keep each message within PIPE_BUF so concurrent writes remain atomic.
         limit = os.fpathconf(fd, "PC_PIPE_BUF")
-        os.write(fd, data[: max(0, limit - 1)].rstrip(b"\n") + b"\n")
+        message = data[: max(0, limit - 1)].rstrip(b"\n") + b"\n"
+
+        # Wait for capacity rather than failing when the FIFO is full.
+        # Messages remain within PIPE_BUF so concurrent writes are atomic.
+        os.set_blocking(fd, True)
+        os.write(fd, message)
+    except BrokenPipeError:
+        # The development log reader may stop before the watcher does.
+        pass
     finally:
         os.close(fd)
 
 
 def format_log_paths(message):
-    home = re.escape(str(Path.home()))
-    return re.sub(
-        r"""(^|[\s('"`=:,;\[{}])"""
-        + home
+    home = str(Path.home())
+    message = re.sub(
+        r"""((?:^|[\s('"`=:,;\[{}])(?:file://)?)"""
+        + re.escape(home)
         + r"""(?=/|$|[\s)'"`:,;\]}])""",
         lambda match: match.group(1) + "~",
         str(message),
     )
 
+    def normalize_absolute_path(match):
+        prefix = match.group("prefix")
+        path = match.group("path")
 
-def format_():
+        # Preserve URLs rather than interpreting their slashes as paths.
+        if prefix.endswith(":") and path.startswith("//"):
+            return match.group(0)
+
+        relative = os.path.relpath(path, home)
+        replacement = "~" if relative == "." else f"~/{relative}"
+        return prefix + replacement
+
+    return re.sub(
+        r"""(?P<prefix>(?:^|[\s('"`=:,;\[{}])(?:file://)?)"""
+        r"""(?P<path>/[^\s)'"`:,;\]}]*)""",
+        normalize_absolute_path,
+        message,
+    )
+
+
+def _run_logged_script(
+    shell,
+    script_name,
+    *,
+    start_error,
+    failure_message,
+    success_message,
+):
     try:
         with subprocess.Popen(
-            ["bash", str(CLI_DIR / "scripts/format.sh")],
+            [shell, str(CLI_DIR / "scripts" / script_name)],
             cwd=CLI_DIR,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -75,35 +146,30 @@ def format_():
                 log_message(line)
             returncode = process.wait()
     except OSError as error:
-        log_message(f"Could not start format: {error}")
+        log_message(f"{start_error}: {error}")
         return
-    if returncode:
-        log_message("format failed; waiting for another change.")
-    else:
-        log_message("format completed.")
+
+    log_message(failure_message if returncode else success_message)
+
+
+def format_():
+    _run_logged_script(
+        "bash",
+        "format.sh",
+        start_error="Could not start format",
+        failure_message="format failed; waiting for another change.",
+        success_message="format completed.",
+    )
 
 
 def lint():
-    try:
-        with subprocess.Popen(
-            ["bash", str(CLI_DIR / "scripts/lint.sh")],
-            cwd=CLI_DIR,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        ) as process:
-            for line in process.stdout:
-                log_message(line)
-            returncode = process.wait()
-    except OSError as error:
-        log_message(f"Could not start linting: {error}")
-        return
-    if returncode:
-        log_message("Lint failed; waiting for another change.")
-    else:
-        log_message("Lint completed.")
+    _run_logged_script(
+        "bash",
+        "lint.sh",
+        start_error="Could not start linting",
+        failure_message="Lint failed; waiting for another change.",
+        success_message="Lint completed.",
+    )
 
 
 def log_message(message):
@@ -180,28 +246,13 @@ def snapshot():
 def install():
     log_message("Building and installing the Gravitle CLI...")
 
-    try:
-        with subprocess.Popen(
-            ["zsh", str(CLI_DIR / "scripts/install.sh")],
-            cwd=CLI_DIR,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        ) as process:
-            for line in process.stdout:
-                log_message(line)
-
-            returncode = process.wait()
-    except OSError as error:
-        log_message(f"Could not start installation: {error}")
-        return
-
-    if returncode:
-        log_message("Build/install failed; waiting for another change.")
-    else:
-        log_message("👀 watching ...")
+    _run_logged_script(
+        "zsh",
+        "install.sh",
+        start_error="Could not start installation",
+        failure_message="Build/install failed; waiting for another change.",
+        success_message="👀 watching ...",
+    )
 
 
 def watch(lock_fd):
@@ -220,21 +271,20 @@ def watch(lock_fd):
             current = snapshot()
 
             if current != previous:
-                format_changed = any(
-                    (
-                        name in {"Cargo.toml", "scripts/format.sh"}
-                        or name.startswith("src/")
-                    )
-                    and current.get(name) != previous.get(name)
+                changed_names = {
+                    name
                     for name in current.keys() | previous.keys()
+                    if current.get(name) != previous.get(name)
+                }
+                rust_inputs_changed = any(
+                    name == "Cargo.toml" or name.startswith("src/")
+                    for name in changed_names
                 )
-                lint_changed = any(
-                    (
-                        name in {"Cargo.toml", "scripts/lint.sh"}
-                        or name.startswith("src/")
-                    )
-                    and current.get(name) != previous.get(name)
-                    for name in current.keys() | previous.keys()
+                format_changed = (
+                    rust_inputs_changed or "scripts/format.sh" in changed_names
+                )
+                lint_changed = (
+                    rust_inputs_changed or "scripts/lint.sh" in changed_names
                 )
 
                 # Preserve edits made during formatting, linting, or installation.
@@ -312,30 +362,10 @@ def status(lock):
 
 
 def stop(lock):
-    if try_lock(lock):
+    if stop_process_group(lock):
+        print("Stopped Gravitle CLI watch.")
+    else:
         print("Gravitle CLI watch is already inactive.")
-        return 0
-
-    lock.seek(0)
-    pid = int(lock.read().strip())
-
-    try:
-        # The worker starts a new session; include any running build helpers.
-        os.killpg(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-
-    deadline = time.monotonic() + 10
-    while not try_lock(lock):
-        if time.monotonic() >= deadline:
-            print(
-                "Watcher did not stop within 10 seconds.",
-                file=sys.stderr,
-            )
-            return 1
-        time.sleep(0.1)
-
-    print("Stopped Gravitle CLI watch.")
     return 0
 
 

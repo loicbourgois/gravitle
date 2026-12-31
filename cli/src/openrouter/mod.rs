@@ -3,7 +3,97 @@
 mod tests;
 
 use serde_json::json;
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Model {
+    pub(crate) router: Option<String>,
+    pub(crate) provider: String,
+    pub(crate) model: String,
+    pub(crate) reasoning: String,
+}
+
+impl Model {
+    pub(crate) fn route(&self) -> String {
+        let route = format!("{}/{}/{}", self.provider, self.model, self.reasoning);
+
+        match &self.router {
+            Some(router) => format!("{router}/{route}"),
+            None => route,
+        }
+    }
+
+    pub(crate) fn parse_all(values: &[String]) -> Result<Vec<Self>, Box<dyn std::error::Error>> {
+        let models = values
+            .iter()
+            .map(|value| Self::parse(value))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        if models.is_empty() {
+            return Err("models must contain at least one model".into());
+        }
+
+        let mut output_names = HashSet::new();
+        for model in &models {
+            let output_name = model.short_name();
+            if !output_names.insert(output_name) {
+                return Err(
+                    format!("Models have colliding response filenames: {output_name}").into(),
+                );
+            }
+        }
+
+        Ok(models)
+    }
+
+    pub(crate) fn parse(value: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        let parts: Vec<_> = value.split('/').collect();
+
+        if parts.iter().any(|part| {
+            part.is_empty()
+                || matches!(*part, "." | "..")
+                || !part
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-._".contains(&byte))
+        }) {
+            return Err(format!("Invalid model route: {value}").into());
+        }
+
+        match parts.as_slice() {
+            ["openrouter", provider, namespace, model, reasoning] => Ok(Self {
+                router: Some("openrouter".into()),
+                provider: (*provider).into(),
+                model: format!("{namespace}/{model}"),
+                reasoning: (*reasoning).into(),
+            }),
+            ["openai", model, reasoning] => Ok(Self {
+                router: None,
+                provider: "openai".into(),
+                model: (*model).into(),
+                reasoning: (*reasoning).into(),
+            }),
+            _ => Err(format!("Unsupported model route: {value}").into()),
+        }
+    }
+
+    pub(crate) fn short_name(&self) -> &str {
+        self.model.rsplit('/').next().unwrap_or(&self.model)
+    }
+
+    pub(crate) fn call(&self, prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
+        if self.router.as_deref() == Some("openrouter") {
+            return call_openrouter_routed(
+                &openrouter_api_key()?,
+                &self.provider,
+                &self.model,
+                &self.reasoning,
+                prompt,
+            );
+        }
+
+        call_openai(&self.model, &self.reasoning, prompt)
+    }
+}
 
 pub fn openrouter_api_key() -> Result<String, Box<dyn std::error::Error>> {
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
@@ -56,14 +146,26 @@ fn routed_request(provider: &str, model: &str, reasoning: &str, prompt: &str) ->
 }
 
 fn parse_response_content(body: &str) -> Result<String, Box<dyn std::error::Error>> {
+    parse_chat_completion_content(
+        body,
+        "OpenRouter response is missing message content",
+        "OpenRouter response contains empty message content",
+    )
+}
+
+fn parse_chat_completion_content(
+    body: &str,
+    missing_content_error: &'static str,
+    empty_content_error: &'static str,
+) -> Result<String, Box<dyn std::error::Error>> {
     let parsed: serde_json::Value = serde_json::from_str(body)?;
 
     let content = parsed["choices"][0]["message"]["content"]
         .as_str()
-        .ok_or("OpenRouter response is missing message content")?;
+        .ok_or(missing_content_error)?;
 
     if content.trim().is_empty() {
-        return Err("OpenRouter response contains empty message content".into());
+        return Err(empty_content_error.into());
     }
 
     // Validate without changing the model's Markdown formatting.
@@ -92,8 +194,7 @@ pub fn call_openrouter(
         .any(|component| component.is_empty() || component.trim() != *component)
     {
         return Err(
-            "Model route components must be nonempty and have no surrounding whitespace"
-                .into(),
+            "Model route components must be nonempty and have no surrounding whitespace".into(),
         );
     }
 
@@ -122,36 +223,38 @@ pub(crate) fn call_openai(
         return Err("OPENAI_API_KEY is empty".into());
     }
 
-    let response = reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(5 * 60))
-        .build()?
-        .post("https://api.openai.com/v1/chat/completions")
-        .bearer_auth(key.trim())
-        .json(&json!({
+    let body = request_chat_completion(
+        "OpenAI",
+        "https://api.openai.com/v1/chat/completions",
+        key.trim(),
+        &json!({
             "model": model,
             "reasoning_effort": reasoning,
             "messages": [{"role": "user", "content": prompt}]
-        }))
-        .send()?;
+        }),
+    )?;
 
-    let status = response.status();
-    let body = response.text()?;
-
-    if !status.is_success() {
-        return Err(format!("OpenAI request failed with {status}: {body}").into());
-    }
-
-    let parsed: serde_json::Value = serde_json::from_str(&body)?;
-    let content = parsed["choices"][0]["message"]["content"]
-        .as_str()
-        .filter(|content| !content.trim().is_empty())
-        .ok_or("OpenAI response is missing nonempty message content")?;
-
-    Ok(content.to_owned())
+    let content_error = "OpenAI response is missing nonempty message content";
+    parse_chat_completion_content(&body, content_error, content_error)
 }
 
 fn request_openrouter(
+    api_key: &str,
+    request: &serde_json::Value,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let body = request_chat_completion(
+        "OpenRouter",
+        "https://openrouter.ai/api/v1/chat/completions",
+        api_key,
+        request,
+    )?;
+
+    parse_response_content(&body)
+}
+
+fn request_chat_completion(
+    provider: &str,
+    endpoint: &str,
     api_key: &str,
     request: &serde_json::Value,
 ) -> Result<String, Box<dyn std::error::Error>> {
@@ -161,7 +264,7 @@ fn request_openrouter(
         .build()?;
 
     let response = client
-        .post("https://openrouter.ai/api/v1/chat/completions")
+        .post(endpoint)
         .bearer_auth(api_key)
         .json(request)
         .send()?;
@@ -170,8 +273,8 @@ fn request_openrouter(
     let body = response.text()?;
 
     if !status.is_success() {
-        return Err(format!("OpenRouter request failed with {status}: {body}").into());
+        return Err(format!("{provider} request failed with {status}: {body}").into());
     }
 
-    parse_response_content(&body)
+    Ok(body)
 }

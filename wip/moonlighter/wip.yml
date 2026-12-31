@@ -1,4 +1,5 @@
-code: g todo ~/github.com/loicbourgois/gravitle/wip/moonlighter/wip.yml
+ignore:
+  refactor: true
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
 specifications:

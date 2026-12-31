@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied manifest and lint/watch specifications contain no concrete contradictions. Shared watch triggers are compatible, and the manifest does not conflict with the linting or logging requirements.
+The supplied Cargo manifest and lint/watch specifications contain no concrete contradictory requirements. The explicit lint exceptions are compatible with enabling all rules by default.
 
 # Executive summary
 

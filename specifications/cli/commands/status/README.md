@@ -17,9 +17,10 @@ Get an overview of where we are at based on the different wip files.
 
 
 ## Input logs
-files listed under `logs` should not be taken into account
+files listed under `.logs` should not be taken into account
 
-`[recent] ....` is invalid if the file is listed under `logs`
+`[recent] ....` is invalid if the file is listed under `.logs`
+
 
 
 
@@ -46,20 +47,23 @@ In the terminal, we should see, in reverse order of priority:
 
 
 ## Output example
+
+`g wip status --verbose`
+
 ```log
-[  ok  ] ~/github.com/loicbourgois/gravitle/wip/cli/transverse/dev_commands/wip.yml
-[ exec ] ~/github.com/loicbourgois/gravitle/wip/cli/floop/wip.yml
-    g code ~/github.com/loicbourgois/gravitle/wip/cli/floop/wip.yml
-        [missing] ~/github.com/loicbourgois/gravitle/wip/cli/floop/wip.yml.cr.gpt-6.1-sol.md
-[ exec ] ~/github.com/loicbourgois/gravitle/wip/cli/openrouter/wip.yml
-    g code ~/github.com/loicbourgois/gravitle/wip/cli/openrouter/wip.yml
-        [recent] ~/github.com/loicbourgois/gravitle/cli/src/openrouter/mod.rs
-        [  ok  ] ~/github.com/loicbourgois/gravitle/cli/src/logging.rs
-[review] ~/github.com/loicbourgois/gravitle/wip/cli/wap/wip.yml
-    open ~/github.com/loicbourgois/gravitle/wip/cli/wap/wip.yml.cr.gpt-6.1-sol.md
-[repair] ~/github.com/loicbourgois/gravitle/wip/cli/transverse/refactor/wip.yml
-    [missing] ~/github.com/loicbourgois/gravitle/cli/src/commands/code_review/mod.rs
-    [invalid] `.implementation` must list at least one file
+[timestamp] [  ok  ] ~/github.com/loicbourgois/gravitle/wip/cli/transverse/dev_commands/wip.yml
+[timestamp][ exec ] ~/github.com/loicbourgois/gravitle/wip/cli/floop/wip.yml
+[timestamp]    g code ~/github.com/loicbourgois/gravitle/wip/cli/floop/wip.yml
+[timestamp]        [missing] ~/github.com/loicbourgois/gravitle/wip/cli/floop/wip.yml.cr.gpt-6.1-sol.md
+[timestamp][ exec ] ~/github.com/loicbourgois/gravitle/wip/cli/openrouter/wip.yml
+[timestamp]    g code ~/github.com/loicbourgois/gravitle/wip/cli/openrouter/wip.yml
+[timestamp]        [recent] ~/github.com/loicbourgois/gravitle/cli/src/openrouter/mod.rs
+[timestamp]        [  ok  ] ~/github.com/loicbourgois/gravitle/cli/src/logging.rs
+[timestamp][review] ~/github.com/loicbourgois/gravitle/wip/cli/wap/wip.yml
+[timestamp]    open ~/github.com/loicbourgois/gravitle/wip/cli/wap/wip.yml.cr.gpt-6.1-sol.md
+[timestamp][repair] ~/github.com/loicbourgois/gravitle/wip/cli/transverse/refactor/wip.yml
+[timestamp]    [missing] ~/github.com/loicbourgois/gravitle/cli/src/commands/code_review/mod.rs
+[timestamp]    [invalid] `.implementation` must list at least one file
 ```
 
 

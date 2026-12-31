@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied specifications contain no concrete mutually incompatible requirements. Command-specific behavior and explicit exceptions do not constitute contradictions.
+The supplied specifications contain no mutually incompatible requirements. The batch terminal-timestamp rule is an explicit exception to the general logging rule.
 
 # Executive summary
 

@@ -1,13 +1,12 @@
 # Reasoning
 
-The supplied routing implementation matches the specified route formats, preserves provider/model/reasoning, and disables OpenRouter provider fallbacks. Direct OpenAI requests are supported. Cargo uses Rust edition 2024.
-
-No TODOs or specification violations were found in the supplied implementation.
+The supplied core implementation supports all specified route formats. OpenRouter requests enforce the selected provider through `provider.only` and `allow_fallbacks: false`. No TODOs appear in the supplied core code.
 
 # Executive summary
 
-- No changes required.
-- No tests added or run.
+- Router, provider, model, and reasoning are parsed as specified.
+- Direct OpenAI routes bypass OpenRouter.
+- No changes are needed.
 
 # Updates
 

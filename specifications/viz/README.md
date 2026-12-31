@@ -137,7 +137,7 @@ eg:
     particles: core----copper
     link_priority: core, copper
     link_material: core
-    circles shown: core, core(link), copper
+    materials shown: core, core(link), copper
 
 
 ### Booster

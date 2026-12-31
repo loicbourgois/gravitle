@@ -1,10 +1,13 @@
-use crate::{logging, openrouter};
+use super::appended_path as output_path;
+use crate::{
+    logging::{self, FileCommandLog as CommandLog, ResponseStatus, display_path},
+    openrouter,
+};
 use serde::Deserialize;
 use std::{
     collections::HashSet,
     error::Error,
-    fs::{self, File},
-    io,
+    fs,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -18,73 +21,6 @@ struct Wip {
     specifications: Vec<String>,
     #[serde(default)]
     rules: Vec<String>,
-}
-
-struct CommandLog {
-    file: File,
-}
-
-impl CommandLog {
-    fn open() -> Result<Self, Box<dyn Error>> {
-        Ok(Self {
-            file: logging::open_command_log_file("flag")?,
-        })
-    }
-
-    fn message(&mut self, message: &str) -> io::Result<()> {
-        logging::write_command_log_message(&mut self.file, message)
-    }
-}
-
-enum ResponseStatus {
-    Error,
-    MissingContext,
-    Review,
-    Ok,
-}
-
-impl ResponseStatus {
-    fn parse(response: &str) -> Self {
-        let status = response
-            .lines()
-            .rev()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or_default()
-            .chars()
-            .filter(|character| !character.is_whitespace())
-            .collect::<String>()
-            .to_lowercase();
-
-        match status.as_str() {
-            "missingcontext" => Self::MissingContext,
-            "review" => Self::Review,
-            "ok" => Self::Ok,
-            _ => Self::Error,
-        }
-    }
-
-    fn symbol(&self) -> &'static str {
-        match self {
-            Self::Error => "❌",
-            Self::MissingContext => "⚠️",
-            Self::Review => "👀",
-            Self::Ok => "✅",
-        }
-    }
-}
-
-fn timestamped_message(message: &str) -> String {
-    logging::CommandLog::timestamped_message(message)
-}
-
-fn display_path(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME") {
-        if let Ok(relative) = path.strip_prefix(Path::new(&home)) {
-            return format!("~/{}", relative.display());
-        }
-    }
-
-    path.display().to_string()
 }
 
 struct Model {
@@ -104,7 +40,10 @@ impl Model {
             .into());
         };
 
-        if parts[1..].iter().any(|part| part.is_empty()) {
+        if [provider, vendor, name, reasoning]
+            .into_iter()
+            .any(|part| part.is_empty())
+        {
             return Err(format!("Model components cannot be empty: {value:?}").into());
         }
 
@@ -126,30 +65,44 @@ impl Model {
             short,
         })
     }
+    fn parse_all(values: &[String]) -> Result<Vec<Self>, Box<dyn Error>> {
+        if values.is_empty() {
+            return Err("The WIP file must configure at least one model".into());
+        }
+
+        let models = values
+            .iter()
+            .map(|value| Self::parse(value))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut names = HashSet::new();
+        for model in &models {
+            if !names.insert(&model.short) {
+                return Err(format!("Duplicate model output name: {}", model.short).into());
+            }
+        }
+
+        Ok(models)
+    }
 }
 
 pub fn run(path: &str) -> ExitCode {
-    let mut log = match CommandLog::open() {
+    let mut log = match CommandLog::open("flag") {
         Ok(log) => log,
-        Err(error) => {
-            let message = format!("[ end ] failure: {error}");
-            logging::record(&message);
-            eprintln!("{}", timestamped_message(&message));
-            return ExitCode::FAILURE;
-        }
+        Err(error) => return report_failure(error.as_ref(), None),
     };
 
     match flag(Path::new(path), &mut log) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            let message = format!("[ end ] failure: {error}");
-            logging::record(&message);
-            if log.message(&message).is_err() {
-                eprintln!("{}", timestamped_message(&message));
-            }
-            ExitCode::FAILURE
-        }
+        Err(error) => report_failure(error.as_ref(), Some(&mut log)),
     }
+}
+
+fn report_failure(error: &dyn Error, log: Option<&mut CommandLog>) -> ExitCode {
+    let message = format!("[ end ] failure: {error}");
+    logging::record(&message);
+
+    super::report_failure(&message, log)
 }
 
 fn flag(path: &Path, log: &mut CommandLog) -> Result<(), Box<dyn Error>> {
@@ -160,22 +113,7 @@ fn flag(path: &Path, log: &mut CommandLog) -> Result<(), Box<dyn Error>> {
     let wip: Wip = serde_yaml::from_str(&contents)
         .map_err(|error| format!("Could not parse {}: {error}", display_path(path)))?;
 
-    if wip.models.is_empty() {
-        return Err("The WIP file must configure at least one model".into());
-    }
-
-    let models = wip
-        .models
-        .iter()
-        .map(|model| Model::parse(model))
-        .collect::<Result<Vec<_>, _>>()?;
-
-    let mut names = HashSet::new();
-    for model in &models {
-        if !names.insert(&model.short) {
-            return Err(format!("Duplicate model output name: {}", model.short).into());
-        }
-    }
+    let models = Model::parse_all(&wip.models)?;
 
     let base = path.parent().unwrap_or_else(|| Path::new("."));
     let prompt = render_prompt(base, &wip)?;
@@ -186,13 +124,23 @@ fn flag(path: &Path, log: &mut CommandLog) -> Result<(), Box<dyn Error>> {
     log.message(&format!("[ wip ] writing {}", display_path(&prompt_path)))?;
 
     let api_key = openrouter::openrouter_api_key()?;
+    generate_responses(path, &models, &api_key, &prompt, log)?;
 
+    log.message("[ end ] success")?;
+    Ok(())
+}
+
+fn generate_responses(
+    path: &Path,
+    models: &[Model],
+    api_key: &str,
+    prompt: &str,
+    log: &mut CommandLog,
+) -> Result<(), Box<dyn Error>> {
     std::thread::scope(|scope| -> Result<(), Box<dyn Error>> {
         let mut workers = Vec::with_capacity(models.len());
-        let api_key = api_key.as_str();
-        let prompt = prompt.as_str();
 
-        for model in &models {
+        for model in models {
             log.message(&format!(
                 "[ wip ] asking openrouter/{}/{}/{}",
                 model.provider, model.name, model.reasoning
@@ -239,10 +187,7 @@ fn flag(path: &Path, log: &mut CommandLog) -> Result<(), Box<dyn Error>> {
         } else {
             Err(failures.join("\n").into())
         }
-    })?;
-
-    log.message("[ end ] success")?;
-    Ok(())
+    })
 }
 
 fn generate_response(
@@ -260,30 +205,15 @@ fn generate_response(
     )
     .map_err(|error| error.to_string())?;
 
-    let status = ResponseStatus::parse(&response);
     let response_path = output_path(path, &format!(".fr.{}.md", model.short));
 
-    fs::write(&response_path, response)
-        .map_err(|error| format!("Could not write {}: {error}", display_path(&response_path)))?;
-
-    Ok((response_path, status))
+    super::write_response(response_path, &response)
 }
 
 fn render_prompt(base: &Path, wip: &Wip) -> Result<String, Box<dyn Error>> {
     let references = render_files(base, &wip.references)?;
     let specifications = render_files(base, &wip.specifications)?;
-    let rules = wip
-        .rules
-        .iter()
-        .map(|rule| {
-            if rule.starts_with("file://") {
-                render_file(base, rule)
-            } else {
-                Ok(rule.clone())
-            }
-        })
-        .collect::<Result<Vec<_>, Box<dyn Error>>>()?
-        .join("\n\n");
+    let rules = render_rules(base, &wip.rules)?;
 
     // Substitute template lines only, leaving supplied file contents unchanged.
     let prompt = include_str!("prompt.md")
@@ -300,6 +230,21 @@ fn render_prompt(base: &Path, wip: &Wip) -> Result<String, Box<dyn Error>> {
     Ok(format!("{prompt}\n"))
 }
 
+fn render_rules(base: &Path, rules: &[String]) -> Result<String, Box<dyn Error>> {
+    let sections = rules
+        .iter()
+        .map(|rule| {
+            if rule.starts_with("file://") {
+                render_file(base, rule)
+            } else {
+                Ok(rule.clone())
+            }
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+
+    Ok(sections.join("\n\n"))
+}
+
 fn render_files(base: &Path, entries: &[String]) -> Result<String, Box<dyn Error>> {
     let sections = entries
         .iter()
@@ -310,28 +255,12 @@ fn render_files(base: &Path, entries: &[String]) -> Result<String, Box<dyn Error
 }
 
 fn render_file(base: &Path, entry: &str) -> Result<String, Box<dyn Error>> {
-    let path = base.join(entry.strip_prefix("file://").unwrap_or(entry));
+    let input = entry.strip_prefix("file://").unwrap_or(entry);
+    let path = base.join(input);
     let contents = fs::read_to_string(&path)
         .map_err(|error| format!("Could not read {}: {error}", display_path(&path)))?;
 
-    let heading = if entry.starts_with("file://") {
-        entry.to_owned()
-    } else {
-        format!("file://{entry}")
-    };
+    let fence = super::markdown_fence(&contents);
 
-    let longest_backticks = contents
-        .split(|character| character != '`')
-        .map(str::len)
-        .max()
-        .unwrap_or(0);
-    let fence = "`".repeat((longest_backticks + 1).max(3));
-
-    Ok(format!("## {heading}\n\n{fence}\n{contents}\n{fence}"))
-}
-
-fn output_path(path: &Path, suffix: &str) -> PathBuf {
-    let mut output = path.as_os_str().to_os_string();
-    output.push(suffix);
-    PathBuf::from(output)
+    Ok(format!("## file://{input}\n\n{fence}\n{contents}\n{fence}"))
 }

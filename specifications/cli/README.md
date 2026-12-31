@@ -8,7 +8,7 @@ Python code should live in .py files.
 Python should be invoqued via uv.
 
 
-## Commands
+## Commands (non exhaustive list)
 - format:   runs cargo fmt
 - front:    runs $HOME/github.com/loicbourgois/gravitle/scripts/front.sh
 - test:     runs the rust tests, and the python tests
@@ -16,7 +16,8 @@ Python should be invoqued via uv.
     - python:   discovers *_test.py in cli/scripts via uv
     - rust:     runs cargo test using cli/Cargo.toml
 - up:       runs $HOME/github.com/loicbourgois/gravitle/scripts/up.sh
-- dev:      starts development services and CLI watching in the background
+- dev:      starts development services and CLI watching
+- ...
 
 
 ## Installation
@@ -29,23 +30,12 @@ The Gravitle development CLI should be made available via the `g` command.
 zsh should be supported as the default
 
 
-## Auto rebuild
-Change to gravitle/cli non generated files should trigger a rebuild.
-A succesfull rebuild should trigger an install, including auto complete.
-The watch should be started via $HOME/github.com/loicbourgois/gravitle/cli/scripts/watch.sh
-The watch should run in the background.
-We should have an easy to check wether or not watch is active.
-
-cli/logs/watch.log should not contain any warning
-
-Generated files must not trigger rebuilds:
-- Git internals and Python bytecode caches
-- cli/target and cli/logs
-- Todo prompts: *.t.p.md
-- Todo responses: *.t.r.<short model name>.md
-
-
 ## Logs
+
+
+### Limited
+cli.log should contain at most 100 lines
+terminal.log should contain at most 100 lines
 
 
 ### Other
@@ -73,3 +63,8 @@ In logs, absolute paths should be formatted starting with a `~`, eg ~/github.com
 ## Tests
 Tests should live next to the file they are testing, eg `main.rs` + `main_test.rs`.
 Only test the essential.
+
+
+## Batch vs Status
+batch and status are independent commads
+output doesn't have to share the same rules

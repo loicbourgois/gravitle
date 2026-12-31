@@ -1,12 +1,17 @@
 # Reasoning
 
-The supplied implementation matches the flag specifications: correct inputs and output filenames, parallel model calls, 👀 for `REVIEW`, and timestamped per-run logging with home-path anonymization.
+The supplied `g flag` implementation matches the specifications:
+- Loads references, specifications, and rules.
+- Writes `wip.yml.fp.md` and `wip.yml.fr.<model_short>.md`.
+- Runs model calls in parallel.
+- Displays 👀 for `REVIEW`.
+- Uses the specified command-log directory, replaces logs per run, anonymizes absolute paths, and includes UTC timestamps.
 
-No TODOs appear in the supplied implementation.
+No TODOs appear in the supplied flag files. No changes are needed within the requested scope.
 
 # Executive summary
 
-- No changes required.
+- `g flag` already conforms; leave implementation unchanged.
 
 # Updates
 

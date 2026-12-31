@@ -63,6 +63,11 @@ function create_world() {
   };
 }
 
+function update_temperature(particle, load, thermal_step) {
+  const target = 20 + 60 * load ** 2;
+  particle.temperature += (target - particle.temperature) * thermal_step;
+}
+
 function update_world(world, time, delta) {
   const thermal_step = 1 - Math.exp(-delta / 6);
 
@@ -112,9 +117,7 @@ function update_world(world, time, delta) {
     source.outgoing += flow;
     target.incoming += flow;
     wire.glow = flow / wire.rate;
-    wire.temperature += (
-      20 + 60 * wire.glow ** 2 - wire.temperature
-    ) * thermal_step;
+    update_temperature(wire, wire.glow, thermal_step);
   }
 
   let production_share = delta > 0 ? 1 : 0;
@@ -151,9 +154,7 @@ function update_world(world, time, delta) {
       ) / node.rate,
     );
 
-    node.temperature += (
-      20 + 60 * load ** 2 - node.temperature
-    ) * thermal_step;
+    update_temperature(node, load, thermal_step);
   }
 }
 

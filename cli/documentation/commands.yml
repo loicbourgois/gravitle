@@ -9,7 +9,7 @@ g:
       bash: Generate Bash completions.
       zsh: Generate Zsh completions.
       fish: Generate Fish completions.
-  dev: Start development services and CLI watching in the background.
+  dev: Start development services and CLI watching; stream logs until stopped.
   flag: Flag inconsistencies between references and specifications in a WIP YAML file.
   format: Format CLI Rust source with cargo fmt from any directory.
   front: Run ~/github.com/loicbourgois/gravitle/scripts/front.sh; stream output to cli/logs/front.log and cli/logs/cli.log.

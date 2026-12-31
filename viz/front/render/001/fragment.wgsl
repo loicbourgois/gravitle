@@ -12,29 +12,19 @@ fn scene_main(
     return output;
 }
 
-fn inside_disk(
-    point: vec2f,
-    center: vec2f,
-    radius: f32,
-) -> bool {
-    let offset = point - center;
-    return radius > 0.0 && dot(offset, offset) <= radius * radius;
-}
-
 @fragment
 fn fragment_main(input: Surface) -> @location(0) vec4f {
     let point = world_position(input.position);
-    var color = headlight_background(
-        point,
-        vec3f(0.04),
-        particle_render_ratio,
-    );
+    var color = vec3f(0.04);
     var top_order = -2.0;
 
     for (var index = 0u; index < camera.link_count; index += 1u) {
         let link = scene_links[index];
         let center = (link.a + link.b) * 0.5;
-        let radius = link.link_radius * link_render_ratio;
+        let radius = max(
+            scene_particles[link.start].radius,
+            scene_particles[link.end].radius,
+        ) * link_render_ratio;
 
         if (
             link.render_order >= top_order &&
@@ -61,6 +51,12 @@ fn fragment_main(input: Surface) -> @location(0) vec4f {
             top_order = particle.render_order;
         }
     }
+
+    color = headlight_background(
+        point,
+        color,
+        particle_render_ratio,
+    );
 
     return vec4f(color, 1.0);
 }

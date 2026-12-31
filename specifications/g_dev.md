@@ -8,11 +8,8 @@
 - custom watch 
 
 After calling `g dev`, each component should log its message to the terminal.
-`g dev` must be non blocking
-the terminal must be free for other command usage, while the logs keep printing
-
-Initial checks must be blocking.
-We only start the non blocking processes once we know the setup is OK.
+Logs are blocking.
+We can not enter new commands.
 
 Make sure logs are not duplicated.
 

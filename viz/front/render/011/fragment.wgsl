@@ -1,12 +1,3 @@
-fn inside_disk(
-    point: vec2f,
-    center: vec2f,
-    radius: f32,
-) -> bool {
-    let offset = point - center;
-    return radius > 0.0 && dot(offset, offset) <= radius * radius;
-}
-
 @fragment
 fn fragment_main(input: Surface) -> @location(0) vec4f {
     let point = world_position(input.position);

@@ -1,3 +1,10 @@
+mod response;
+mod task;
+
+use response::Response;
+use task::Task;
+
+use super::strings;
 use crate::logging::{self, CommandLog};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -7,10 +14,55 @@ use std::{
     fs::{self, File},
     io::{self, IsTerminal, Write},
     path::{Path, PathBuf},
-    process::{Command, ExitCode, ExitStatus, Stdio},
+    process::{Child, Command, ExitCode, Stdio},
     thread,
     time::{Duration, SystemTime},
 };
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+struct RunningAction {
+    index: usize,
+    child: Child,
+    executing: bool,
+    idle_mark: Mark,
+    opened_paths: Vec<PathBuf>,
+}
+
+impl RunningAction {
+    fn poll(&mut self, task: &mut Task) -> io::Result<bool> {
+        let Some(status) = self.child.try_wait()? else {
+            return Ok(false);
+        };
+
+        if self.executing {
+            task.refresh(true);
+        } else {
+            task.mark = self.idle_mark;
+        }
+
+        if !status.success() {
+            task.fail(format!("Command exited with {status}"));
+        } else if !self.executing {
+            for response in &mut task.responses {
+                if self.opened_paths.contains(&response.path) {
+                    response.opened = true;
+                }
+            }
+        }
+
+        Ok(true)
+    }
+}
+
+impl Drop for RunningAction {
+    fn drop(&mut self) {
+        if !matches!(self.child.try_wait(), Ok(Some(_))) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -87,12 +139,12 @@ impl Mark {
             Self::Error => &SYMBOLS.error,
         };
 
-        let width = unicode_width::UnicodeWidthStr::width(symbol);
-
         // iTerm needs extra padding after some emojis.
-        let padding = " ".repeat(2usize.saturating_sub(width).max(usize::from(
-            self == Self::ResponseOk || self == Self::MissingContext || self == Self::InputIsOlder,
-        )));
+        let minimum_padding = usize::from(matches!(
+            self,
+            Self::ResponseOk | Self::MissingContext | Self::InputIsOlder
+        ));
+        let padding = " ".repeat(2usize.saturating_sub(symbol.width()).max(minimum_padding));
 
         format!("{symbol}{padding}")
     }
@@ -121,215 +173,19 @@ fn response_mark(contents: &str) -> Option<Mark> {
     }
 }
 
-struct Response {
-    path: PathBuf,
-    before: Option<(SystemTime, u64)>,
-    mark: Mark,
-    opened: bool,
-}
+fn responses_mark(responses: &[Response]) -> Mark {
+    let has_mark = |mark| responses.iter().any(|response| response.mark == mark);
 
-struct Task {
-    path: PathBuf,
-    command: String,
-    kind: Kind,
-    repairs: Vec<String>,
-    inputs: Vec<(PathBuf, bool)>,
-    responses: Vec<Response>,
-    mark: Mark,
-    error: Option<String>,
-}
-
-impl Task {
-    fn new(
-        path: PathBuf,
-        command: String,
-        kind: Kind,
-        paths: Vec<PathBuf>,
-        repairs: Vec<String>,
-        inputs: Vec<(PathBuf, bool)>,
-    ) -> Self {
-        let newest_input = inputs
-            .iter()
-            .filter_map(|(path, _)| fingerprint(path))
-            .map(|(modified, _)| modified)
-            .max();
-
-        let responses: Vec<Response> = paths
-            .into_iter()
-            .map(|path| {
-                let current = fingerprint(&path);
-                let saved_mark = fs::read_to_string(&path)
-                    .ok()
-                    .and_then(|contents| response_mark(&contents));
-
-                let stale = newest_input
-                    .zip(current)
-                    .is_some_and(|(input, (modified, _))| input > modified);
-
-                let response_mark = if current.is_none() {
-                    Mark::Execute
-                } else if stale {
-                    Mark::Refresh
-                } else {
-                    saved_mark.unwrap_or(Mark::Error)
-                };
-
-                Response {
-                    path,
-                    before: None,
-                    mark: response_mark,
-                    opened: false,
-                }
-            })
-            .collect();
-
-        let mark = match kind {
-            Kind::Repair => Mark::Repair,
-            Kind::Execute => Mark::Execute,
-            Kind::Ok => Mark::Ok,
-            Kind::Review
-                if responses
-                    .iter()
-                    .any(|response| response.mark == Mark::Error) =>
-            {
-                Mark::Error
-            }
-            Kind::Review
-                if responses
-                    .iter()
-                    .any(|response| response.mark == Mark::MissingContext) =>
-            {
-                Mark::MissingContext
-            }
-            Kind::Review => Mark::Review,
-        };
-
-        Self {
-            path,
-            command,
-            kind,
-            repairs,
-            inputs,
-            responses,
-            mark,
-            error: None,
-        }
-    }
-
-    fn priority(&self) -> u8 {
-        if self.kind == Kind::Repair {
-            return if self
-                .repairs
-                .iter()
-                .any(|repair| repair.starts_with("[invalid]"))
-            {
-                0
-            } else {
-                1
-            };
-        }
-
-        if self.kind == Kind::Ok {
-            return 8;
-        }
-
-        let priority = match self.command.as_str() {
-            "flag" => 2,
-            "code" => 4,
-            "refactor" => 6,
-            _ => unreachable!("only supported commands are planned"),
-        };
-
-        priority + u8::from(self.kind == Kind::Execute)
-    }
-
-    fn fail(&mut self, error: impl Into<String>) {
-        self.mark = Mark::Error;
-        self.error = Some(error.into());
-
-        for response in &mut self.responses {
-            if response.mark == Mark::Working {
-                response.mark = Mark::Error;
-            }
-        }
-    }
-
-    fn refresh(&mut self, finished: bool) {
-        let generating = !finished && self.kind == Kind::Execute;
-
-        let oldest_response = self
-            .responses
-            .iter()
-            .filter_map(|response| fingerprint(&response.path))
-            .map(|(modified, _)| modified)
-            .min();
-
-        let mut newest_input: Option<SystemTime> = None;
-
-        for (input, updated) in &mut self.inputs {
-            let modified = fingerprint(input).map(|(modified, _)| modified);
-
-            *updated = modified
-                .zip(oldest_response)
-                .is_some_and(|(input, response)| input > response);
-
-            newest_input = newest_input.max(modified);
-        }
-
-        for response in &mut self.responses {
-            let current = fingerprint(&response.path);
-
-            response.mark = if generating && (current.is_none() || current == response.before) {
-                Mark::Working
-            } else {
-                match current {
-                    None => Mark::Execute,
-                    Some((modified, _)) if newest_input.is_some_and(|input| input > modified) => {
-                        Mark::Refresh
-                    }
-                    Some(_) => fs::read_to_string(&response.path)
-                        .ok()
-                        .and_then(|contents| response_mark(&contents))
-                        .unwrap_or(if generating {
-                            Mark::Working
-                        } else {
-                            Mark::Error
-                        }),
-                }
-            };
-        }
-
-        if !finished {
-            return;
-        }
-
-        self.mark = if self
-            .responses
-            .iter()
-            .any(|response| matches!(response.mark, Mark::Execute | Mark::Refresh))
-        {
-            Mark::Execute
-        } else if self
-            .responses
-            .iter()
-            .any(|response| response.mark == Mark::Error)
-        {
-            Mark::Error
-        } else if self
-            .responses
-            .iter()
-            .any(|response| response.mark == Mark::MissingContext)
-        {
-            Mark::MissingContext
-        } else if self
-            .responses
-            .iter()
-            .any(|response| response.mark == Mark::Review)
-        {
-            Mark::Review
-        } else {
-            Mark::Ok
-        };
+    if has_mark(Mark::Execute) || has_mark(Mark::Refresh) {
+        Mark::Execute
+    } else if has_mark(Mark::Error) {
+        Mark::Error
+    } else if has_mark(Mark::MissingContext) {
+        Mark::MissingContext
+    } else if has_mark(Mark::Review) {
+        Mark::Review
+    } else {
+        Mark::Ok
     }
 }
 
@@ -344,79 +200,66 @@ fn refresh_tasks(tasks: &mut [Task], home: &Path, config: &Config) {
 
         let updated = planned
             .iter()
-            .map(|(_, task)| task)
-            .find(|updated| updated.command == task.command)
+            .find(|(_, updated)| updated.command == task.command)
             .or_else(|| {
                 planned
                     .iter()
-                    .map(|(_, task)| task)
-                    .find(|updated| updated.kind == Kind::Repair)
-            });
-
-        if task.mark == Mark::Working {
-            if let Some(updated) = updated {
-                if updated.kind != Kind::Repair {
-                    task.inputs = updated.inputs.clone();
-                }
-            }
-
-            task.refresh(false);
-            continue;
-        }
-
-        let Some(updated) = updated else {
-            let failed = task.error.is_some();
-            if task.kind == Kind::Repair {
-                task.command.clear();
-            }
-            task.kind = Kind::Ok;
-            task.mark = if failed { Mark::Error } else { Mark::Ok };
-            task.repairs.clear();
-            task.inputs.clear();
-            task.responses.clear();
-            continue;
-        };
-
-        task.kind = updated.kind;
-        task.command = updated.command.clone();
-
-        let failed = task.error.is_some();
-
-        task.mark = if failed { Mark::Error } else { updated.mark };
-        task.repairs = updated.repairs.clone();
-        task.inputs = updated.inputs.clone();
-
-        let previous = std::mem::take(&mut task.responses);
-
-        task.responses = updated
-            .responses
-            .iter()
-            .map(|response| {
-                let previous = previous
-                    .iter()
-                    .find(|previous| previous.path == response.path);
-
-                let mark = if failed && matches!(response.mark, Mark::Execute | Mark::Refresh) {
-                    Mark::Error
-                } else {
-                    response.mark
-                };
-
-                Response {
-                    path: response.path.clone(),
-                    before: previous.and_then(|response| response.before),
-                    mark,
-                    opened: previous.is_some_and(|response| response.opened),
-                }
+                    .find(|(_, updated)| updated.kind == Kind::Repair)
             })
-            .collect();
+            .map(|(_, updated)| updated);
+
+        task.update_from_plan(updated);
     }
 }
 
 struct Dashboard {
     interactive: bool,
     lines: usize,
-    focus: usize,
+}
+
+fn fit_dashboard_line(line: &str, width: usize) -> String {
+    let expanded = line.replace('\t', "    ");
+    let line: String = expanded
+        .as_str()
+        .graphemes(true)
+        .filter(|grapheme| !grapheme.chars().any(char::is_control) && grapheme.width() <= width)
+        .collect();
+
+    if line.as_str().width() <= width {
+        return line;
+    }
+
+    let available = width.saturating_sub(1);
+    let mut prefix_end = 0;
+    let mut prefix_width = 0;
+
+    for (index, grapheme) in line.as_str().grapheme_indices(true) {
+        let grapheme_width = grapheme.width();
+
+        if prefix_width + grapheme_width > available / 2 {
+            break;
+        }
+
+        prefix_end = index + grapheme.len();
+        prefix_width += grapheme_width;
+    }
+
+    let mut suffix_start = line.len();
+    let mut suffix_width = 0;
+    let suffix_limit = available - prefix_width;
+
+    for (index, grapheme) in line[prefix_end..].grapheme_indices(true).rev() {
+        let grapheme_width = grapheme.width();
+
+        if suffix_width + grapheme_width > suffix_limit {
+            break;
+        }
+
+        suffix_start = prefix_end + index;
+        suffix_width += grapheme_width;
+    }
+
+    format!("{}…{}", &line[..prefix_end], &line[suffix_start..])
 }
 
 impl Dashboard {
@@ -424,7 +267,6 @@ impl Dashboard {
         Self {
             interactive: !dry_run && io::stdout().is_terminal(),
             lines: 0,
-            focus: 0,
         }
     }
 
@@ -444,76 +286,12 @@ impl Dashboard {
 
             let rows: Vec<String> = body
                 .lines()
-                .map(|line| {
-                    let expanded = line.replace('\t', "    ");
-                    let line: String = unicode_segmentation::UnicodeSegmentation::graphemes(
-                        expanded.as_str(),
-                        true,
-                    )
-                    .map(|grapheme| {
-                        if grapheme.chars().any(char::is_control)
-                            || unicode_width::UnicodeWidthStr::width(grapheme) > width
-                        {
-                            "�"
-                        } else {
-                            grapheme
-                        }
-                    })
-                    .collect();
-
-                    if unicode_width::UnicodeWidthStr::width(line.as_str()) <= width {
-                        return line;
-                    }
-
-                    let available = width.saturating_sub(1);
-                    let mut prefix_end = 0;
-                    let mut prefix_width = 0;
-
-                    for (index, grapheme) in
-                        unicode_segmentation::UnicodeSegmentation::grapheme_indices(
-                            line.as_str(),
-                            true,
-                        )
-                    {
-                        let grapheme_width = unicode_width::UnicodeWidthStr::width(grapheme);
-
-                        if prefix_width + grapheme_width > available / 2 {
-                            break;
-                        }
-
-                        prefix_end = index + grapheme.len();
-                        prefix_width += grapheme_width;
-                    }
-
-                    let mut suffix_start = line.len();
-                    let mut suffix_width = 0;
-                    let suffix_limit = available - prefix_width;
-
-                    for (index, grapheme) in
-                        unicode_segmentation::UnicodeSegmentation::grapheme_indices(
-                            &line[prefix_end..],
-                            true,
-                        )
-                        .rev()
-                    {
-                        let grapheme_width = unicode_width::UnicodeWidthStr::width(grapheme);
-
-                        if suffix_width + grapheme_width > suffix_limit {
-                            break;
-                        }
-
-                        suffix_start = prefix_end + index;
-                        suffix_width += grapheme_width;
-                    }
-
-                    format!("{}…{}", &line[..prefix_end], &line[suffix_start..])
-                })
+                .map(|line| fit_dashboard_line(line, width))
                 .collect();
 
-            let start = self.focus.min(rows.len().saturating_sub(capacity));
-            let end = (start + capacity).min(rows.len());
+            let visible_rows = &rows[..rows.len().min(capacity)];
 
-            (rows[start..end].join("\n"), end - start, capacity)
+            (visible_rows.join("\n"), visible_rows.len(), capacity)
         } else {
             (body.to_owned(), body.lines().count(), usize::MAX)
         };
@@ -536,10 +314,15 @@ impl Dashboard {
 }
 
 pub fn run(dry_run: bool, verbose: u8, reverse: bool, all: bool) -> ExitCode {
+    let report_error = |message: &str| {
+        let message = logging::normalize_message_paths(message);
+        eprintln!("{} {message}", Mark::Error.symbol(0));
+    };
+
     let mut log = match logging::open_command_log_file("batch") {
         Ok(log) => log,
         Err(error) => {
-            eprintln!("{} [ end ] failure: {error}", Mark::Error.symbol(0));
+            report_error(&format!("[ end ] failure: {error}"));
             return ExitCode::FAILURE;
         }
     };
@@ -554,14 +337,13 @@ pub fn run(dry_run: bool, verbose: u8, reverse: bool, all: bool) -> ExitCode {
     let logged = write_log(&mut log, &message);
 
     if result.is_err() {
-        eprintln!("{} {message}", Mark::Error.symbol(0));
+        report_error(&message);
     }
 
     if let Err(error) = &logged {
-        eprintln!(
-            "{} [ end ] failure: could not write batch log: {error}",
-            Mark::Error.symbol(0)
-        );
+        report_error(&format!(
+            "[ end ] failure: could not write batch log: {error}"
+        ));
     }
 
     if matches!(result, Ok(true)) && logged.is_ok() {
@@ -571,13 +353,7 @@ pub fn run(dry_run: bool, verbose: u8, reverse: bool, all: bool) -> ExitCode {
     }
 }
 
-fn execute_batch(
-    log: &mut File,
-    dry_run: bool,
-    verbose: u8,
-    reverse: bool,
-    all: bool,
-) -> Result<bool> {
+pub(crate) fn format_invocation(dry_run: bool, verbose: u8, reverse: bool, all: bool) -> String {
     let mut invocation = "g batch".to_owned();
 
     if dry_run {
@@ -596,14 +372,26 @@ fn execute_batch(
         invocation.push_str(" -a");
     }
 
+    invocation
+}
+
+fn execute_batch(
+    log: &mut File,
+    dry_run: bool,
+    verbose: u8,
+    reverse: bool,
+    all: bool,
+) -> Result<bool> {
+    let invocation = format_invocation(dry_run, verbose, reverse, all);
     write_log(log, &format!("[start] {invocation}"))?;
 
     let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
-    let config: Config = serde_yaml::from_str(include_str!("../../config.yml"))?;
+    let config_path = home.join("github.com/loicbourgois/gravitle/cli/src/config.yml");
+    let config: Config = serde_yaml::from_str(&fs::read_to_string(config_path)?)?;
     let mut tasks = plan(&home, &config)?;
 
-    // Only -vv includes commands that were already OK when planned.
-    if verbose < 2 {
+    // Live renders retain completed actions within the batch_max view.
+    if dry_run && verbose < 2 {
         tasks.retain(|task| task.kind != Kind::Ok);
     }
 
@@ -616,7 +404,7 @@ fn execute_batch(
         .take_while(|task| task.kind != Kind::Ok)
         .count();
 
-    // Reverse display only; execute highest-priority actions first.
+    // Reverse display only; launch highest-priority actions first.
     let selected: Vec<usize> = if reverse {
         tasks.reverse();
         (tasks.len() - limit..tasks.len()).rev().collect()
@@ -624,27 +412,31 @@ fn execute_batch(
         (0..limit).collect()
     };
 
-    let mut dashboard = Dashboard::new(dry_run);
-    let mut frame = 0;
-
     if dry_run {
-        let output = render(&tasks, &home, frame, verbose, true);
+        let output = render(&tasks, &home, 0, verbose, true);
 
         if !output.is_empty() {
             write_log(log, &output)?;
         }
 
-        dashboard.draw(&output, true)?;
+        Dashboard::new(true).draw(&output, true)?;
         return Ok(true);
     }
 
-    if let Some(&index) = selected.first() {
-        dashboard.focus = render(&tasks[..index], &home, frame, verbose, false)
-            .lines()
-            .count();
-    }
+    execute_actions(log, &mut tasks, &selected, &home, &config, verbose)
+}
 
-    let initial = render(&tasks, &home, frame, verbose, false);
+fn execute_actions(
+    log: &mut File,
+    tasks: &mut [Task],
+    selected: &[usize],
+    home: &Path,
+    config: &Config,
+    verbose: u8,
+) -> Result<bool> {
+    let mut dashboard = Dashboard::new(false);
+    let mut frame = 0;
+    let initial = render(tasks, home, frame, verbose, false);
 
     if !initial.is_empty() {
         write_log(log, &initial)?;
@@ -652,53 +444,70 @@ fn execute_batch(
 
     dashboard.draw(&initial, false)?;
 
-    for (position, &index) in selected.iter().enumerate() {
-        refresh_tasks(&mut tasks, &home, &config);
+    let mut running = Vec::with_capacity(selected.len());
 
-        dashboard.focus = render(&tasks[..index], &home, frame, verbose, false)
-            .lines()
-            .count();
+    // Start every selected action before waiting for any of them.
+    for &index in selected {
+        match perform(index, &mut tasks[index]) {
+            Ok(Some(action)) => running.push(action),
+            Ok(None) => {}
+            Err(error) => tasks[index].fail(error.to_string()),
+        }
+    }
 
-        if let Err(error) = perform(
-            index,
-            &mut tasks,
-            &home,
-            &config,
-            &mut dashboard,
-            &mut frame,
-            verbose,
-        ) {
-            tasks[index].fail(error.to_string());
+    loop {
+        let mut completed = Vec::new();
+        let mut position = 0;
+
+        while position < running.len() {
+            let index = running[position].index;
+
+            match running[position].poll(&mut tasks[index]) {
+                Ok(false) => position += 1,
+                result => {
+                    if let Err(error) = result {
+                        tasks[index].fail(error.to_string());
+                    }
+
+                    running.swap_remove(position);
+                    completed.push(index);
+                }
+            }
         }
 
-        refresh_tasks(&mut tasks, &home, &config);
+        // Re-evaluate the entire view, including completed actions.
+        refresh_tasks(tasks, home, config);
 
-        let output = render(
-            std::slice::from_ref(&tasks[index]),
-            &home,
-            frame,
-            verbose,
-            false,
-        );
+        for index in completed {
+            let output = render(
+                std::slice::from_ref(&tasks[index]),
+                home,
+                frame,
+                verbose,
+                false,
+            );
 
-        if !output.is_empty() {
+            if !output.is_empty() {
+                write_log(log, &output)?;
+            }
+        }
+
+        let finished = running.is_empty();
+        let output = render(tasks, home, frame, verbose, false);
+
+        if finished && !output.is_empty() {
             write_log(log, &output)?;
         }
 
-        if position + 1 < selected.len() {
-            dashboard.draw(&render(&tasks, &home, frame, verbose, false), false)?;
+        dashboard.draw(&output, finished)?;
+
+        if finished {
+            break;
         }
+
+        frame = (frame + 1) % SYMBOLS.spinner.len();
+        thread::sleep(Duration::from_millis(100));
     }
-
-    refresh_tasks(&mut tasks, &home, &config);
-
-    let output = render(&tasks, &home, frame, verbose, false);
-
-    if !output.is_empty() {
-        write_log(log, &output)?;
-    }
-
-    dashboard.draw(&output, true)?;
 
     Ok(selected
         .iter()
@@ -747,17 +556,7 @@ fn plan_wip(home: &Path, path: &Path, config: &Config, now: SystemTime) -> Vec<(
         )
     };
 
-    let loaded = (|| -> Result<serde_json::Value> {
-        let document: serde_json::Value = serde_yaml::from_str(&fs::read_to_string(path)?)?;
-
-        if !document.is_object() {
-            return Err("WIP YAML must be a mapping".into());
-        }
-
-        Ok(document)
-    })();
-
-    let document = match loaded {
+    let document = match super::load_wip_document(path) {
         Ok(document) => document,
         Err(error) => {
             return vec![(
@@ -826,13 +625,11 @@ fn enabled_commands<'config>(
 ) -> Vec<&'config CommandConfig> {
     let ignored = match document.get("ignore") {
         None => None,
-        Some(value) => match value.as_object() {
-            Some(ignored) => Some(ignored),
-            None => {
-                repairs.push("[invalid] ignore must be a mapping".to_owned());
-                None
-            }
-        },
+        Some(serde_json::Value::Object(ignored)) => Some(ignored),
+        Some(_) => {
+            repairs.push("[invalid] ignore must be a mapping".to_owned());
+            None
+        }
     };
 
     let mut enabled = Vec::new();
@@ -966,9 +763,10 @@ fn plan_command(
             continue;
         }
 
-        let mut response = path.as_os_str().to_os_string();
-        response.push(format!("{}{short}.md", definition.response));
-        responses.push(PathBuf::from(response));
+        responses.push(super::appended_path(
+            path,
+            &format!("{}{short}.md", definition.response),
+        ));
     }
 
     let oldest_response = responses
@@ -996,20 +794,10 @@ fn plan_command(
         input_rows,
     );
 
-    if task
-        .responses
-        .iter()
-        .any(|response| matches!(response.mark, Mark::Execute | Mark::Refresh))
-    {
+    if task.mark == Mark::Execute {
         task.kind = Kind::Execute;
-        task.mark = Mark::Execute;
-    } else if task
-        .responses
-        .iter()
-        .all(|response| response.mark == Mark::ResponseOk)
-    {
+    } else if task.mark == Mark::Ok {
         task.kind = Kind::Ok;
-        task.mark = Mark::Ok;
     }
 
     task
@@ -1031,19 +819,9 @@ fn average_input_age(inputs: &BTreeMap<PathBuf, SystemTime>, now: SystemTime) ->
     total / inputs.len() as i128
 }
 
-fn perform(
-    index: usize,
-    tasks: &mut [Task],
-    home: &Path,
-    config: &Config,
-    dashboard: &mut Dashboard,
-    frame: &mut usize,
-    verbose: u8,
-) -> io::Result<()> {
-    let task = &mut tasks[index];
-
+fn perform(index: usize, task: &mut Task) -> io::Result<Option<RunningAction>> {
     if task.mark == Mark::Ok {
-        return Ok(());
+        return Ok(None);
     }
 
     let idle_mark = task.mark;
@@ -1063,12 +841,15 @@ fn perform(
         task.kind = Kind::Execute;
 
         for response in &mut task.responses {
-            response.before = fingerprint(&response.path);
+            response.before = fingerprint(&response.path).map(|(modified, _)| modified);
             response.mark = Mark::Working;
         }
 
         let mut command = Command::new(env::current_exe()?);
-        command.arg(&task.command).arg(&task.path);
+        command
+            .env(logging::OUTPUT_DELEGATED_ENV, "1")
+            .arg(&task.command)
+            .arg(&task.path);
         command
     } else {
         let mut command = Command::new("open");
@@ -1083,55 +864,22 @@ fn perform(
         command
     };
 
-    task.mark = Mark::Working;
-
     // Child commands retain their own timestamped command logs.
-    let mut child = command
+    let child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
 
-    let result = (|| -> io::Result<ExitStatus> {
-        loop {
-            refresh_tasks(tasks, home, config);
+    task.mark = Mark::Working;
 
-            if let Some(status) = child.try_wait()? {
-                return Ok(status);
-            }
-
-            dashboard.draw(&render(tasks, home, *frame, verbose, false), false)?;
-            *frame = (*frame + 1) % SYMBOLS.spinner.len();
-            thread::sleep(Duration::from_millis(100));
-        }
-    })();
-
-    let status = match result {
-        Ok(status) => status,
-        Err(error) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(error);
-        }
-    };
-
-    if executing {
-        tasks[index].refresh(true);
-    } else {
-        tasks[index].mark = idle_mark;
-    }
-
-    if !status.success() {
-        tasks[index].fail(format!("Command exited with {status}"));
-    } else if !executing {
-        for response in &mut tasks[index].responses {
-            if opened_paths.contains(&response.path) {
-                response.opened = true;
-            }
-        }
-    }
-
-    Ok(())
+    Ok(Some(RunningAction {
+        index,
+        child,
+        executing,
+        idle_mark,
+        opened_paths,
+    }))
 }
 
 fn fingerprint(path: &Path) -> Option<(SystemTime, u64)> {
@@ -1147,23 +895,49 @@ fn fingerprint(path: &Path) -> Option<(SystemTime, u64)> {
 fn render(tasks: &[Task], home: &Path, frame: usize, verbose: u8, dry_run: bool) -> String {
     let mut lines = Vec::new();
     let display = |path: &Path| logging::normalize_paths(&path.display().to_string(), home);
-    let symbol = |mark: Mark| {
-        if !dry_run && matches!(mark, Mark::Execute | Mark::Refresh) {
-            Mark::Working.symbol(frame)
-        } else {
-            mark.symbol(frame)
-        }
-    };
 
     for task in tasks {
         if dry_run && task.mark == Mark::Ok && verbose < 2 {
             continue;
         }
 
-        let mut details = Vec::new();
+        let executing = task.kind == Kind::Execute && task.mark == Mark::Working;
+        let symbol = |mark: Mark| {
+            if !dry_run && matches!(mark, Mark::Execute | Mark::Refresh) {
+                if executing {
+                    Mark::Working.symbol(frame)
+                } else if mark == Mark::Execute {
+                    SYMBOLS.missing_response.clone()
+                } else {
+                    Mark::NewInput.symbol(frame)
+                }
+            } else {
+                mark.symbol(frame)
+            }
+        };
+
+        let action = if task.kind == Kind::Repair || task.command.is_empty() {
+            format!("open {}", display(&task.path))
+        } else {
+            format!("g {} {}", task.command, display(&task.path))
+        };
+
+        let task_mark = if !dry_run
+            && task.mark == Mark::Execute
+            && !task
+                .responses
+                .iter()
+                .any(|response| response.mark == Mark::Execute)
+        {
+            Mark::Refresh
+        } else {
+            task.mark
+        };
+
+        lines.push(format!("{} {action}", symbol(task_mark)));
 
         for repair in &task.repairs {
-            details.push(format!("    {} {repair}", symbol(Mark::Error)));
+            lines.push(format!("    {} {repair}", symbol(Mark::Error)));
         }
 
         for (input, updated) in &task.inputs {
@@ -1174,48 +948,40 @@ fn render(tasks: &[Task], home: &Path, frame: usize, verbose: u8, dry_run: bool)
                     Mark::InputIsOlder
                 };
 
-                details.push(format!("    {} {}", symbol(input_mark), display(input),));
+                lines.push(format!("    {} {}", symbol(input_mark), display(input)));
             }
         }
 
         for response in &task.responses {
-            let response_symbol = if response.mark == Mark::Execute {
+            let response_symbol = if dry_run && response.mark == Mark::Execute {
                 SYMBOLS.missing_response.clone()
             } else {
                 symbol(response.mark)
             };
 
-            if task.kind == Kind::Review && !response.opened && response.mark.needs_review() {
-                details.push(format!(
-                    "    {response_symbol} open {}",
-                    display(&response.path),
-                ));
-            } else {
-                details.push(format!("    {response_symbol} {}", display(&response.path),));
-            }
+            let open_prefix =
+                if task.kind == Kind::Review && !response.opened && response.mark.needs_review() {
+                    "open "
+                } else {
+                    ""
+                };
+
+            lines.push(format!(
+                "    {response_symbol} {open_prefix}{}",
+                display(&response.path)
+            ));
         }
 
         if let Some(error) = &task.error {
-            details.push(format!("    {} {error}", symbol(Mark::Error)));
+            lines.push(format!("    {} {error}", symbol(Mark::Error)));
         }
-
-        let action = if task.kind == Kind::Repair || task.command.is_empty() {
-            format!("open {}", display(&task.path))
-        } else {
-            format!("g {} {}", task.command, display(&task.path))
-        };
-
-        lines.push(format!("{} {action}", symbol(task.mark)));
-        lines.extend(details);
     }
 
     lines.join("\n")
 }
 
 fn write_log(file: &mut File, message: &str) -> io::Result<()> {
-    let message = env::var_os("HOME")
-        .map(|home| logging::normalize_paths(message, Path::new(&home)))
-        .unwrap_or_else(|| message.to_owned());
+    let message = logging::normalize_message_paths(message);
 
     writeln!(file, "{}", CommandLog::timestamped_message(&message))?;
     file.flush()?;
@@ -1248,31 +1014,6 @@ fn collect_wip_files(directory: &Path, paths: &mut Vec<PathBuf>) -> io::Result<(
     }
 
     Ok(())
-}
-
-fn strings(document: &serde_json::Value, field: &str, required: bool) -> Result<Vec<String>> {
-    let Some(value) = document.get(field) else {
-        return if required {
-            Err(format!("Missing YAML field: {field}").into())
-        } else {
-            Ok(Vec::new())
-        };
-    };
-
-    let entries = value
-        .as_array()
-        .ok_or_else(|| format!("{field} must be a list"))?;
-
-    entries
-        .iter()
-        .map(|entry| {
-            entry
-                .as_str()
-                .filter(|entry| !entry.trim().is_empty())
-                .map(str::to_owned)
-                .ok_or_else(|| format!("{field} entries must be nonempty strings").into())
-        })
-        .collect()
 }
 
 fn model_short_name(route: &str, command: &str) -> Result<String> {

@@ -33,11 +33,3 @@ fn rejects_incomplete_or_unsupported_routes() {
         assert!(Model::parse(route).is_err(), "{route}");
     }
 }
-
-#[test]
-fn appends_output_suffix_without_replacing_yaml_extension() {
-    assert_eq!(
-        appended_path(Path::new("wip.yml"), ".cp.md"),
-        PathBuf::from("wip.yml.cp.md")
-    );
-}

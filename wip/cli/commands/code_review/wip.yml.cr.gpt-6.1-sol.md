@@ -1,13 +1,13 @@
 # Reasoning
 
-The supplied review implementation accepts a WIP YAML path, loads implementation files and task rules, and writes the specified `.crp.md` and `.crr.<model_short>.md` outputs. Command logging replaces the previous run’s log and uses UTC timestamps.
+The supplied implementation supports `g code review <path>`, loads implementation files and rules, and writes the specified `.crp.md` prompt and `.crr.<model_short>.md` responses.
 
-No TODO markers or required changes were identified in the supplied review implementation.
+Command logging already replaces the previous run’s file, includes UTC timestamps, and normalizes absolute paths. No TODOs appear in the supplied code.
 
 # Executive summary
 
-- Required review inputs and output filenames are implemented.
-- No code changes are necessary.
+- No changes needed for the supplied code-review requirements.
+- No tests added.
 
 # Updates
 

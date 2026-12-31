@@ -13,8 +13,10 @@ export const linkLayout = {
 };
 
 export function createLinks(device, particles, links, materials) {
-  const data = new Float32Array(links.length * 12);
-  const indexes = new Uint32Array(data.buffer);
+  const valuesPerLink =
+    linkLayout.arrayStride / Float32Array.BYTES_PER_ELEMENT;
+  const data = new Float32Array(links.length * valuesPerLink);
+  const endpointIndexes = new Uint32Array(data.buffer);
   const renderOrders = [];
 
   links.forEach((link, index) => {
@@ -25,7 +27,7 @@ export function createLinks(device, particles, links, materials) {
     const materialIndex = priorityA < priorityB ? a.material : b.material;
     const material = materials[materialIndex];
     const order = material.link_render_order ?? -1;
-    const offset = index * 12;
+    const offset = index * valuesPerLink;
 
     renderOrders.push(order);
     data.set([
@@ -38,12 +40,13 @@ export function createLinks(device, particles, links, materials) {
       Math.hypot(b.x - a.x, b.y - a.y) / 2,
     ], offset);
 
-    indexes[offset + 8] = link.a;
-    indexes[offset + 9] = link.b;
+    // Store endpoint indices as u32 values in the shared buffer.
+    endpointIndexes[offset + 8] = link.a;
+    endpointIndexes[offset + 9] = link.b;
   });
 
   const buffer = device.createBuffer({
-    size: Math.max(48, data.byteLength),
+    size: Math.max(linkLayout.arrayStride, data.byteLength),
     usage:
       GPUBufferUsage.VERTEX |
       GPUBufferUsage.STORAGE |

@@ -23,7 +23,6 @@ cargo clippy \
     -A clippy::mod_module_files \
     -A clippy::pub_with_shorthand \
     -A clippy::field_scoped_visibility_modifiers \
-    -A clippy::pub_with_shorthand \
     -A clippy::arbitrary_source_item_ordering \
     -A clippy::std_instead_of_alloc \
     -A clippy::std_instead_of_core \
@@ -82,9 +81,6 @@ cargo clippy \
     -A clippy::default_numeric_fallback \
     -A clippy::cloned_ref_to_slice_refs \
     -A clippy::create_dir \
-    -A clippy::missing_trait_methods \
-    -A clippy::missing_trait_methods \
-    -A clippy::missing_trait_methods \
     2>&1 | tee -- "$log_file"
 
 echo "✅ Gravitle - CLI - lint" | tee -a -- "$log_file"

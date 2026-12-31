@@ -1,0 +1,34 @@
+about: |
+  Used to flag specs inconsistencies
+ignore:
+  code: true
+  refactor: true
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+  # - openrouter/mistral/z-ai/glm-5.4/high
+  - openrouter/mistral/mistralai/mistral-5-flash/high
+  # - openrouter/mistral/mistralai/mistral-large-4-0/high
+specifications:
+  - file://./../../../../../gravitle/specifications/g_dev.md
+  - file://./../../../../../gravitle/specifications/nginx.md
+  - file://./../../../../../gravitle/specifications/cli/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/batch/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/code/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/code_review/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/dev/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/flag/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/refactor/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/review/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/status/README.md
+  - file://./../../../../../gravitle/specifications/cli/openrouter/README.md
+  - file://./../../../../../gravitle/specifications/cli/scripts/lint/README.md
+  - file://./../../../../../gravitle/specifications/cli/scripts/watch/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/thorough_review/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/README.md
+  - file://./../../../../../gravitle/specifications/cli/openrouter/README.md
+  - file://./../../../../../gravitle/specifications/viz/001_starlight.md
+  - file://./../../../../../gravitle/specifications/viz/README.md
+  - file://./../../../../../gravitle/specifications/flux/README.md
+rules:
+  - n/a

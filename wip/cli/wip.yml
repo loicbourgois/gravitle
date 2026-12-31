@@ -1,6 +1,7 @@
-command: g code ~/github.com/loicbourgois/gravitle/wip/cli/wip.yml
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
+ignore:
+  refactor: true
 specifications:
   - file://./../../../gravitle/specifications/cli/README.md
 implementation:

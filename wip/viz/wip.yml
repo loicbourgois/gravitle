@@ -1,6 +1,8 @@
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
   - openrouter/mistral/mistralai/mistral-5-flash/high
+ignore:
+  refactor: true
 references: []
   # - file://./../../../gravitle/generate/blueprint/thing.py
   # - file://./../../../gravitle/front/starlight/draw_particles.js

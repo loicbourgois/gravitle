@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied model-route parser matches all three specified route formats. The remaining excerpts establish no concrete contradiction; behavior delegated to unprovided helpers cannot be inferred.
+The supplied core OpenRouter requirements and routing examples contain no concrete contradictions. Router, provider, model, and reasoning settings are distinguished consistently.
 
 # Executive summary
 
-No confirmed inconsistencies.
+No inconsistencies found within the requested scope.
 
 # Updates
 

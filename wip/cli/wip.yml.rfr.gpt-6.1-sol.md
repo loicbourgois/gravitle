@@ -1,63 +1,66 @@
 # Reasoning
-Linting and installation duplicate subprocess setup and output forwarding. A private helper centralizes that logic while preserving commands, logging, error handling, and return behavior.
+The watcher repeats both snapshot comparisons and the shared Cargo/source trigger for formatting and linting. Computing these once makes the rebuild rules easier to maintain without changing execution order or public interfaces.
 
 # Executive summary
-- Extract shared watcher script execution; retain existing wrappers and messages.
-- No explicit refactoring TODOs were supplied.
-- Code and tests were not run.
+- Compute changed filenames once per detected change.
+- Share the Cargo/source trigger while retaining separate format and lint script triggers.
+- No refactoring TODOs were present in the supplied files.
+- Code was not run; verification was limited to static review.
 
 # Updates
 
 ## file://./../../../gravitle/cli/scripts/watch.py
 
-### Replace `lint` with this helper and wrapper
+### Replace `watch`
+
 ````python
-def _run_logged_script(shell, script):
-    with subprocess.Popen(
-        [shell, str(CLI_DIR / "scripts" / script)],
-        cwd=CLI_DIR,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    ) as process:
-        for line in process.stdout:
-            log_message(line)
-
-        return process.wait()
-
-
-def lint():
-    log_message("Linting the Gravitle CLI...")
+def watch(lock_fd):
+    # Only this process should retain the lifetime lock, not build helpers.
+    os.set_inheritable(lock_fd, False)
 
     try:
-        returncode = _run_logged_script("bash", "lint.sh")
-    except OSError as error:
-        log_message(f"Could not start linting: {error}")
-        return
+        previous = snapshot()
 
-    if returncode:
-        log_message("Lint failed; waiting for another change.")
-    else:
-        log_message("Lint completed.")
-````
+        format_()
+        lint()
+        install()
 
-### Replace `install` to use the shared runner
-````python
-def install():
-    log_message("Building and installing the Gravitle CLI...")
+        while True:
+            time.sleep(0.5)
+            current = snapshot()
 
-    try:
-        returncode = _run_logged_script("zsh", "install.sh")
-    except OSError as error:
-        log_message(f"Could not start installation: {error}")
-        return
+            if current != previous:
+                changed_names = {
+                    name
+                    for name in current.keys() | previous.keys()
+                    if current.get(name) != previous.get(name)
+                }
+                rust_inputs_changed = (
+                    "Cargo.toml" in changed_names
+                    or any(name.startswith("src/") for name in changed_names)
+                )
+                format_changed = (
+                    rust_inputs_changed or "scripts/format.sh" in changed_names
+                )
+                lint_changed = (
+                    rust_inputs_changed or "scripts/lint.sh" in changed_names
+                )
 
-    if returncode:
-        log_message("Build/install failed; waiting for another change.")
-    else:
-        log_message("👀 watching ...")
+                # Preserve edits made during formatting, linting, or installation.
+                previous = current
+
+                if format_changed:
+                    format_()
+
+                if lint_changed:
+                    lint()
+
+                install()
+    except Exception:
+        log_message(traceback.format_exc())
+        raise
+    finally:
+        os.close(lock_fd)
 ````
 
 # Status

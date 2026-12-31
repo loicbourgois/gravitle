@@ -1,6 +1,6 @@
 # Reasoning
 
-No concrete contradictions were found. Differences specific to `g code` and `g review` do not conflict with requirements for the separate `g flag` command.
+The flag-command requirements and applicable shared logging requirements are compatible. No concrete contradictions were found.
 
 # Executive summary
 

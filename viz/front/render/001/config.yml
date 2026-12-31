@@ -23,6 +23,8 @@ render_order:
   - particle/core
   - particle/armor
   - particle/booster
+  - effect/exhaust_1
+  - effect/exhaust_2
   - particle/iron
   - link/iron
   - particle/copper

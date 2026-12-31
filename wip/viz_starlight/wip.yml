@@ -1,3 +1,5 @@
+ignore:
+  refactor: true
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
   - openrouter/mistral/mistralai/mistral-5-flash/high
@@ -47,9 +49,9 @@ implementation:
   # - file://./../../../gravitle/viz/front/index.html
   # - file://./../../../gravitle/viz/front/index.js
   - file://./../../../gravitle/viz/front/blueprint_transformer.js
-  # - file://./../../../gravitle/viz/front/link.js
-  # - file://./../../../gravitle/viz/front/link.wgsl
-  # - file://./../../../gravitle/viz/front/main.wgsl
+  - file://./../../../gravitle/viz/front/link.js
+  - file://./../../../gravitle/viz/front/link.wgsl
+  - file://./../../../gravitle/viz/front/main.wgsl
   - file://./../../../gravitle/viz/front/particle.js
   - file://./../../../gravitle/viz/front/particle.wgsl
   # - file://./../../../gravitle/viz/front/config.yml
@@ -57,7 +59,7 @@ implementation:
   - file://./../../../gravitle/viz/front/graphics.js
   # - file://./../../../gravitle/viz/front/editor.js
   
-  # - file://./../../../gravitle/viz/server/main.py
+  - file://./../../../gravitle/viz/server/main.py
   # - file://./../../../gravitle/viz/server/main.sh
   # - file://./../../../gravitle/viz/server/requirements.txt
 

@@ -217,52 +217,39 @@ export async function createPreview(commonShader, report) {
   };
 }
 
-export function createGeometry(device, scene, catalog, boostersFiring) {
-  const particles = scene.particles.map((particle, index) => {
-    if (catalog.materials[particle.material].name !== "headlight") {
-      return particle;
+function calculateHeadlightDirection(particle, index, scene) {
+  let x = 0;
+  let y = 0;
+
+  for (const link of scene.links) {
+    let neighbor;
+
+    if (link.a === index) {
+      neighbor = scene.particles[link.b];
+    } else if (link.b === index) {
+      neighbor = scene.particles[link.a];
+    } else {
+      continue;
     }
 
-    let x = 0;
-    let y = 0;
+    const dx = particle.x - neighbor.x;
+    const dy = particle.y - neighbor.y;
+    const length = Math.hypot(dx, dy);
 
-    for (const link of scene.links) {
-      let neighbor;
-
-      if (link.a === index) {
-        neighbor = scene.particles[link.b];
-      } else if (link.b === index) {
-        neighbor = scene.particles[link.a];
-      } else {
-        continue;
-      }
-
-      const dx = particle.x - neighbor.x;
-      const dy = particle.y - neighbor.y;
-      const length = Math.hypot(dx, dy);
-
-      if (length > 0) {
-        x += dx / length;
-        y += dy / length;
-      }
+    if (length > 0) {
+      x += dx / length;
+      y += dy / length;
     }
+  }
 
-    const length = Math.hypot(x, y);
+  const length = Math.hypot(x, y);
 
-    return {
-      ...particle,
-      headlightDirection: length > 1e-6
-        ? { x: x / length, y: y / length }
-        : { x: 0, y: 0 },
-    };
-  });
+  return length > 1e-6
+    ? { x: x / length, y: y / length }
+    : { x: 0, y: 0 };
+}
 
-  const exhaust = createBoosterExhaust(
-    particles,
-    scene.links,
-    catalog.materials,
-    catalog.exhaust,
-  );
+function calculateGeometrySize(scene, particles, exhaust, catalog) {
   const supportScale = Math.max(2, catalog.parameters?.param_1 ?? 0);
   let width = scene.width;
   let height = scene.height;
@@ -304,6 +291,39 @@ export function createGeometry(device, scene, catalog, boostersFiring) {
     height = Math.max(height, 2 * (Math.abs(y) + radius));
   }
 
+  return { width, height };
+}
+
+export function createGeometry(device, scene, catalog, boostersFiring) {
+  const particles = scene.particles.map((particle, index) => {
+    if (catalog.materials[particle.material].name !== "headlight") {
+      return particle;
+    }
+
+    const headlightDirection = calculateHeadlightDirection(
+      particle,
+      index,
+      scene,
+    );
+
+    return {
+      ...particle,
+      headlightDirection,
+    };
+  });
+
+  const exhaust = createBoosterExhaust(
+    particles,
+    scene.links,
+    catalog.materials,
+    catalog.exhaust,
+  );
+  const { width, height } = calculateGeometrySize(
+    scene,
+    particles,
+    exhaust,
+    catalog,
+  );
   const renderParticles = boostersFiring
     ? [...particles, ...exhaust]
     : particles;
@@ -340,14 +360,29 @@ export async function createRendererPipelines(
     commonShader;
   const fullScene = /@vertex\s+fn\s+scene_main\s*\(/.test(source);
   const variants = fullScene
-    ? [["scene", "", "scene_main", []]]
+    ? [{
+      name: "scene",
+      vertexSource: "",
+      entryPoint: "scene_main",
+      buffers: [],
+    }]
     : [
-      ["particles", particleShader, "particle_main", [particleLayout]],
-      ["links", linkShader, "link_main", [linkLayout]],
+      {
+        name: "particles",
+        vertexSource: particleShader,
+        entryPoint: "particle_main",
+        buffers: [particleLayout],
+      },
+      {
+        name: "links",
+        vertexSource: linkShader,
+        entryPoint: "link_main",
+        buffers: [linkLayout],
+      },
     ];
 
   const pipelines = await Promise.all(
-    variants.map(async ([name, vertexSource, entryPoint, buffers]) => {
+    variants.map(async ({ name, vertexSource, entryPoint, buffers }) => {
       const module = device.createShaderModule({
         code: `${configuredShader}\n${vertexSource}\n${source}`,
       });

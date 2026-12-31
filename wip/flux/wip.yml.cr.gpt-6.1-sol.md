@@ -1,13 +1,10 @@
 # Reasoning
 
-The supplied implementation matches the specified world layout, particle sizes, zoom, fixed simulation steps, bidirectional energy transfers, and equal solar production. All four view modes are clickable, aligned, and sized independently of selection.
-
-No TODOs are present in the supplied code.
+The supplied implementation satisfies the specifications: world layout, particle sizes, fixed simulation steps, bidirectional energy transfer, equal solar production, and clickable, size-stable view controls. No TODOs remain in the supplied files.
 
 # Executive summary
 
-- No specification mismatches identified.
-- No changes or tests added.
+- No changes required.
 
 # Updates
 

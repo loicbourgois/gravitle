@@ -3,23 +3,26 @@
 import argparse
 import fcntl
 import os
+import re
 import select
 import shutil
 import signal
 import subprocess
 import sys
-import time
-from pathlib import Path
-from collections import deque
 import threading
+from collections import deque
 from datetime import datetime, timezone
-from watch import format_log_paths
+from pathlib import Path
+
 import yaml
+
+from watch import format_log_paths, stop_process_group
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 CONFIG_PATH = PROJECT_DIR / "cli/src/config.yml"
 CLI_LOG_PATH = PROJECT_DIR / "cli/logs/cli.log"
+TERMINAL_LOG_PATH = PROJECT_DIR / "cli/logs/terminal.log"
 OUTPUT_LOCK = threading.Lock()
 WATCH_SCRIPT = PROJECT_DIR / "cli/scripts/watch.sh"
 STATE_DIR = (
@@ -65,6 +68,41 @@ def load_docker_log_limits():
     return limits
 
 
+def format_dev_log_paths(message):
+    parts = re.split(r"(\[front\] GET \d{3} \S+)", str(message))
+    return "".join(
+        part if index % 2 else format_log_paths(part)
+        for index, part in enumerate(parts)
+    )
+
+
+def _persist_log_output(path, output, log_limit):
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with path.with_suffix(".lock").open("a+") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+
+        try:
+            existing = path.read_text(
+                encoding="utf-8",
+                errors="replace",
+            )
+        except FileNotFoundError:
+            existing = ""
+
+        lines = deque(
+            (
+                format_dev_log_paths(line) + "\n"
+                for line in existing.splitlines()
+            ),
+            maxlen=log_limit,
+        )
+        lines.extend(output.splitlines(keepends=True))
+
+        with path.open("w", encoding="utf-8") as destination:
+            destination.writelines(lines)
+
+
 def log_message(
     message,
     *,
@@ -72,62 +110,51 @@ def log_message(
     stream=None,
     log_limit=LOG_LIMIT,
 ):
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    messages = format_log_paths(message).splitlines() or [""]
+    delegated = os.environ.get("GRAVITLE_CLI_OUTPUT_DELEGATED") == "1"
+    timestamp = datetime.now(timezone.utc).strftime("[%Y-%m-%d %H:%M:%S]")
+    messages = format_dev_log_paths(message).splitlines() or [""]
+    raw_output = "".join(f"{line}\n" for line in messages)
     output = "".join(f"{timestamp} {line}\n" for line in messages)
-    destinations = [CLI_LOG_PATH]
+    shared_paths = (CLI_LOG_PATH, TERMINAL_LOG_PATH)
+    destinations = [] if delegated else list(shared_paths)
 
-    if log_path is not None and log_path not in destinations:
+    if log_path is not None and log_path not in shared_paths:
         destinations.append(log_path)
 
     with OUTPUT_LOCK:
         for path in destinations:
-            path.parent.mkdir(parents=True, exist_ok=True)
-
-            with path.with_suffix(".lock").open("a+") as lock:
-                fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-
-                try:
-                    existing = path.read_text(
-                        encoding="utf-8",
-                        errors="replace",
-                    )
-                except FileNotFoundError:
-                    existing = ""
-
-                lines = deque(
-                    (
-                        format_log_paths(line) + "\n"
-                        for line in existing.splitlines()
-                    ),
-                    maxlen=(
-                        LOG_LIMIT if path == CLI_LOG_PATH else log_limit
-                    ),
-                )
-                lines.extend(output.splitlines(keepends=True))
-
-                with path.open("w", encoding="utf-8") as destination:
-                    destination.writelines(lines)
+            _persist_log_output(
+                path,
+                output,
+                LOG_LIMIT if path in shared_paths else log_limit,
+            )
 
         terminal = sys.stdout if stream is None else stream
         try:
-            terminal.write(output)
+            terminal.write(raw_output if delegated else output)
             terminal.flush()
         except OSError:
-            # A detached worker must keep logging after its terminal closes.
+            # Do not interrupt services if the output destination disappears.
             pass
 
 
 def forward_docker_log(process, service, log_limit):
     log_path = DOCKER_LOGS[service]
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    nginx_get = re.compile(r'"GET (\S+) HTTP/[^"]+"\s+(\d{3})(?:\s|$)')
 
-    # Replace the previous session's history before following fresh logs.
     with log_path.open("w", encoding="utf-8"):
         pass
 
     for line in process.stdout:
         line = line.rstrip("\r\n")
+
+        if service == "front":
+            match = nginx_get.search(line)
+            if match is not None:
+                path, code = match.groups()
+                line = f"GET {code} {path}"
+
         log_message(
             f"[{service}] {line}",
             log_path=log_path,
@@ -167,21 +194,7 @@ def run_checked(command, *, env=None):
 
 def stop_worker():
     with WORKER_LOCK_PATH.open("a+") as lock:
-        if try_lock(lock):
-            return
-
-        lock.seek(0)
-        pid = int(lock.read().strip())
-        try:
-            os.killpg(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-
-        deadline = time.monotonic() + 10
-        while not try_lock(lock):
-            if time.monotonic() >= deadline:
-                raise RuntimeError("Development log worker did not stop within 10 seconds")
-            time.sleep(0.1)
+        stop_process_group(lock)
 
 
 def remove_fifo():
@@ -189,6 +202,25 @@ def remove_fifo():
         EVENT_FIFO.unlink()
     except FileNotFoundError:
         pass
+
+
+def _forward_watch_events(fifo_fd, processes):
+    pending = b""
+    while all(process.poll() is None for process in processes):
+        ready, _, _ = select.select([fifo_fd], [], [], 0.2)
+        if not ready:
+            continue
+
+        data = os.read(fifo_fd, 65536)
+        if not data:
+            continue
+
+        pending += data
+        while b"\n" in pending:
+            line, pending = pending.split(b"\n", 1)
+            log_message(
+                f"[watch] {line.decode('utf-8', errors='replace')}"
+            )
 
 
 def run_worker(lock_fd, fifo_fd, log_limits):
@@ -239,22 +271,7 @@ def run_worker(lock_fd, fifo_fd, log_limits):
             worker.start()
             workers.append(worker)
 
-        pending = b""
-        while all(process.poll() is None for process in processes):
-            ready, _, _ = select.select([fifo_fd], [], [], 0.2)
-            if not ready:
-                continue
-
-            data = os.read(fifo_fd, 65536)
-            if not data:
-                continue
-
-            pending += data
-            while b"\n" in pending:
-                line, pending = pending.split(b"\n", 1)
-                log_message(
-                    f"[watch] {line.decode('utf-8', errors='replace')}"
-                )
+        _forward_watch_events(fifo_fd, processes)
 
         return next(
             (
@@ -317,7 +334,7 @@ def start_worker():
         lock.truncate()
         lock.write(str(process.pid))
         lock.flush()
-        return process.pid
+        return process
     except BaseException:
         if process is not None:
             process.terminate()
@@ -329,9 +346,100 @@ def start_worker():
         lock.close()
 
 
+def stop_session(compose):
+    success = True
+
+    for cleanup in (
+        lambda: run_checked(["zsh", str(WATCH_SCRIPT), "stop"]),
+        stop_worker,
+        remove_fifo,
+        lambda: run_checked(
+            [*compose, "rm", "--stop", "--force", *SERVICES]
+        ),
+    ):
+        try:
+            cleanup()
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            subprocess.SubprocessError,
+        ) as error:
+            success = False
+            log_message(
+                f"Gravitle dev cleanup: {error}",
+                stream=sys.stderr,
+            )
+
+    return success
+
+
+def _start_session(compose):
+    with CONTROL_PATH.open("a+") as control:
+        fcntl.flock(control.fileno(), fcntl.LOCK_EX)
+
+        run_checked([*compose, "version"])
+        run_checked(["docker", "info"])
+        run_checked([*compose, "config", "--quiet"])
+
+        stop_worker()
+        run_checked(["zsh", str(WATCH_SCRIPT), "stop"])
+        remove_fifo()
+        run_checked([*compose, "rm", "--stop", "--force", *SERVICES])
+
+        try:
+            run_checked(
+                [
+                    *compose,
+                    "up",
+                    "--detach",
+                    "--wait",
+                    "--wait-timeout",
+                    "60",
+                    "--build",
+                    *SERVICES,
+                ]
+            )
+
+            worker = start_worker()
+            watch_env = os.environ.copy()
+            watch_env[EVENT_FIFO_ENV] = str(EVENT_FIFO)
+            run_checked(["zsh", str(WATCH_SCRIPT), "start"], env=watch_env)
+            log_message(f"Started development services (PID {worker.pid}).")
+        except BaseException:
+            stop_session(compose)
+            raise
+
+    return worker
+
+
+def _wait_for_session(worker, compose):
+    result = 1
+
+    try:
+        result = worker.wait()
+    except KeyboardInterrupt:
+        result = 130
+    finally:
+        with CONTROL_PATH.open("a+") as control:
+            fcntl.flock(control.fileno(), fcntl.LOCK_EX)
+            active_pid = WORKER_LOCK_PATH.read_text(
+                encoding="utf-8"
+            ).strip()
+
+            # A repeated invocation may already own the replacement session.
+            if active_pid == str(worker.pid):
+                if not stop_session(compose):
+                    result = 1
+
+        worker.wait(timeout=5)
+
+    return result if result >= 0 else 128 - result
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Start Gravitle development services in the background."
+        description="Start Gravitle development services and stream their logs."
     )
     parser.add_argument("--worker-fd", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--fifo-fd", type=int, help=argparse.SUPPRESS)
@@ -371,66 +479,14 @@ def main():
     compose = ["docker", "compose", "-f", str(compose_file)]
     STATE_DIR.mkdir(parents=True, exist_ok=True)
 
-    with CONTROL_PATH.open("a+") as control:
-        fcntl.flock(control.fileno(), fcntl.LOCK_EX)
+    def terminate(signum, _frame):
+        raise SystemExit(128 + signum)
 
-        # Validate prerequisites before disrupting a running session.
-        run_checked([*compose, "version"])
-        run_checked(["docker", "info"])
-        run_checked([*compose, "config", "--quiet"])
+    signal.signal(signal.SIGTERM, terminate)
 
-        stop_worker()
-        run_checked(["zsh", str(WATCH_SCRIPT), "stop"])
-        remove_fifo()
-        run_checked([*compose, "rm", "--stop", "--force", *SERVICES])
+    worker = _start_session(compose)
+    return _wait_for_session(worker, compose)
 
-        try:
-            run_checked(["bash", str(format_script)])
-            run_checked(["bash", str(lint_script)])
-            run_checked(["zsh", str(install_script)])
-            run_checked(
-                [
-                    *compose,
-                    "up",
-                    "--detach",
-                    "--wait",
-                    "--wait-timeout",
-                    "60",
-                    "--build",
-                    *SERVICES,
-                ]
-            )
-
-            pid = start_worker()
-            watch_env = os.environ.copy()
-            watch_env[EVENT_FIFO_ENV] = str(EVENT_FIFO)
-            run_checked(["zsh", str(WATCH_SCRIPT), "start"], env=watch_env)
-        except BaseException:
-            # Preserve the original failure while attempting all cleanup.
-            for cleanup in (
-                lambda: run_checked(["zsh", str(WATCH_SCRIPT), "stop"]),
-                stop_worker,
-                remove_fifo,
-                lambda: run_checked(
-                    [*compose, "rm", "--stop", "--force", *SERVICES]
-                ),
-            ):
-                try:
-                    cleanup()
-                except (
-                    OSError,
-                    RuntimeError,
-                    ValueError,
-                    subprocess.SubprocessError,
-                ) as error:
-                    log_message(
-                        f"Gravitle dev cleanup: {error}",
-                        stream=sys.stderr,
-                    )
-            raise
-
-        log_message(f"Started development services (PID {pid}).")
-        return 0
 
 
 if __name__ == "__main__":

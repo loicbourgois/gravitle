@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied requirements are compatible; explicit exceptions for dry runs, ignored commands, and batch limits do not establish contradictions.
+The supplied requirements are compatible. Explicit exceptions for batch timestamps, ignored commands, log-file changes, and `-a` do not create contradictions.
 
 # Executive summary
 

@@ -29,6 +29,11 @@ Run up to `batch_max` commands
 `batch_max` is configured in ~/github.com/loicbourgois/gravitle/cli/src/config.yml
 
 
+## Config
+~/github.com/loicbourgois/gravitle/cli/src/config.yml is loaded at run time
+not compile time
+
+
 ## Supported g commands
 - flag
 - code
@@ -171,18 +176,6 @@ in the terminal, for batch interactive (no dry run) we should stay on the same s
 the top up `batch_max` actions should show updates in place 
 
 
-## Log input files
-
-files listed in the `.logs` section should be ignored when looking at new input files 
-
-example of invalid behaviour:
-```log
-🔄 g code ~/github.com/loicbourgois/gravitle/wip/cli/commands/status/wip.yml
-    🆕 ~/github.com/loicbourgois/gravitle/wip/cli/commands/status/./../../../../../gravitle/logs/lint.log
-    🔄 ~/github.com/loicbourgois/gravitle/wip/cli/commands/status/wip.yml.cr.gpt-6.1-sol.md
-```
-
-
 ## render
 in live mode, we should refresh all (limited by batch_max) actions status on each render loop, even the completed ones
 we want the full view updated
@@ -194,10 +187,10 @@ for 10 actions, we should see around 20 lines udpated
 ```
 
 
-## Wip file as input
-the wip file should be counted as an input, similar to the sections files
-if the wip file is newer, we should run all the commands for that file
+## Wip file handling
+if the wip file is newer, we should evaluate which commands to run (if the responses are outdated)
 if a file has been added to the wip, even if it's older, we can't garantee the response is still valid
+only use timestamps. do not add snapshots
 
 
 ## Enabled commands
@@ -205,3 +198,17 @@ all commands are enabled by default
 only the `ignore` key control which commands to skip
 it's not because sections are missing that a command should be skipped
 if sections are missing without the proper ignore, we need to repair
+
+
+## Handling log files
+log files are to be ignored for change detection (except for the path itself, when listed in a wip file)
+they are only useful as context for llm prompts
+a newer log file listed under `.logs` does not trigger `exec`
+
+however, if it means the wip file is now more recent than a response, 
+we should assess back if the response should be fetched or not
+depending on the other inputs for the command
+
+
+## Optimization
+All actions (up to batch_max) must run in parrallel.

@@ -1,10 +1,10 @@
 # Reasoning
 
-Reviewed the supplied specification for mutually incompatible requirements. No references were supplied.
+The supplied specification contains no concrete, mutually incompatible requirements. No references were supplied for comparison.
 
 # Executive summary
 
-No concrete inconsistencies found.
+No inconsistencies found.
 
 # Updates
 

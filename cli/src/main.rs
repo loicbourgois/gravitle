@@ -8,12 +8,9 @@ mod openrouter;
 
 use std::{
     env,
-    path::PathBuf,
-    process::{Command, ExitCode},
-};
-use std::{
     io::{self, BufReader},
-    process::{ExitStatus, Stdio},
+    path::PathBuf,
+    process::{Command, ExitCode, ExitStatus, Stdio},
     thread,
 };
 
@@ -58,7 +55,7 @@ enum Commands {
         #[arg(value_enum, default_value = "zsh")]
         shell: CompletionShell,
     },
-    /// Start development services and CLI watching in the background.
+    /// Start development services and CLI watching; stream logs until stopped.
     Dev,
     /// Flag inconsistencies between references and specifications.
     Flag {
@@ -157,27 +154,7 @@ fn get_invocation(cli: &Cli, command_name: &str) -> String {
             verbose,
             reverse,
             all,
-        } => {
-            let mut invocation = "g batch".to_owned();
-
-            if *dry_run {
-                invocation.push_str(" --dry-run");
-            }
-
-            if *verbose > 0 {
-                invocation.push_str(&format!(" -{}", "v".repeat(usize::from(*verbose))));
-            }
-
-            if *reverse {
-                invocation.push_str(" -r");
-            }
-
-            if *all {
-                invocation.push_str(" -a");
-            }
-
-            invocation
-        }
+        } => commands::batch::format_invocation(*dry_run, *verbose, *reverse, *all),
         Commands::Test { suite } => format!("g test {}", suite.as_str()),
         Commands::Wip {
             command: WipCommand::Status { verbose },
@@ -193,11 +170,8 @@ fn get_invocation(cli: &Cli, command_name: &str) -> String {
 }
 
 fn report_command_failure(message: &str, log_name: &str) {
-    if logging::forward_command_output_to(
-        io::Cursor::new(format!("{message}\n")),
-        log_name,
-    )
-    .is_err()
+    if logging::forward_command_output_to(io::Cursor::new(format!("{message}\n")), log_name)
+        .is_err()
     {
         logging::record(message);
         eprintln!("{}", logging::CommandLog::timestamped_message(message));
@@ -205,14 +179,25 @@ fn report_command_failure(message: &str, log_name: &str) {
 }
 
 fn main() -> ExitCode {
-    if let Err(error) = logging::reset_command_logs(&["cli.log"]) {
+    let parsed_cli = Cli::try_parse();
+
+    if let Err(error) = logging::reset_command_logs(&["cli.log", "terminal.log"]) {
         let message = format!("Failed to initialize CLI logs: {error}");
         logging::record(&message);
-        eprintln!("{}", logging::CommandLog::timestamped_message(&message));
+
+        if parsed_cli
+            .as_ref()
+            .is_ok_and(|cli| matches!(&cli.command, Commands::Batch { .. }))
+        {
+            eprintln!("{message}");
+        } else {
+            eprintln!("{}", logging::CommandLog::timestamped_message(&message));
+        }
+
         return ExitCode::FAILURE;
     }
 
-    let cli = Cli::try_parse().unwrap_or_else(|error| {
+    let cli = parsed_cli.unwrap_or_else(|error| {
         logging::record(&error.to_string());
         error.exit()
     });
@@ -239,12 +224,6 @@ fn main() -> ExitCode {
 
     let output_logs: &[&str] = match &cli.command {
         Commands::Front => &["front.log"],
-        Commands::Up
-        | Commands::Format
-        | Commands::Test { .. }
-        | Commands::Todo { .. }
-        | Commands::Dev
-        | Commands::Completions { .. } => &["terminal.log"],
         _ => &[],
     };
 
@@ -366,12 +345,12 @@ fn format_command(cli_dir: &std::path::Path) -> Command {
 }
 
 fn run_format() -> ExitCode {
-    let Some(home) = env::var_os("HOME") else {
+    let Some(project_dir) = project_directory() else {
         report_command_failure("Cannot format CLI: HOME is not set", "terminal.log");
         return ExitCode::FAILURE;
     };
 
-    let cli_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle/cli");
+    let cli_dir = project_dir.join("cli");
 
     match run_logged_command(&mut format_command(&cli_dir)) {
         Ok(status) => {
@@ -400,11 +379,10 @@ fn run_project_command(
         "terminal.log"
     };
 
-    let Some(home) = env::var_os("HOME") else {
+    let Some(project_dir) = project_directory() else {
         report_command_failure("HOME is not set", log_name);
         return ExitCode::FAILURE;
     };
-    let project_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle");
     let path = project_dir.join(relative_path);
 
     let mut command = project_command(&project_dir, program, prefix_args, relative_path, args);
@@ -430,6 +408,12 @@ fn run_project_command(
     }
 }
 
+fn python_command() -> Command {
+    let mut command = Command::new("uv");
+    command.args(["run", "--no-project", "--with", "pyyaml", "python", "-u"]);
+    command
+}
+
 fn test_commands(cli_dir: &std::path::Path, suite: TestSuite) -> Vec<Command> {
     suite
         .suites()
@@ -445,18 +429,9 @@ fn test_commands(cli_dir: &std::path::Path, suite: TestSuite) -> Vec<Command> {
                     command
                 }
                 TestSuite::Python => {
-                    let mut command = Command::new("uv");
+                    let mut command = python_command();
                     command
-                        .args([
-                            "run",
-                            "--no-project",
-                            "python",
-                            "-u",
-                            "-m",
-                            "unittest",
-                            "discover",
-                            "-s",
-                        ])
+                        .args(["-m", "unittest", "discover", "-s"])
                         .arg(cli_dir.join("scripts"))
                         .args(["-p", "*_test.py"]);
                     command
@@ -470,12 +445,12 @@ fn test_commands(cli_dir: &std::path::Path, suite: TestSuite) -> Vec<Command> {
 }
 
 fn run_tests(suite: TestSuite) -> ExitCode {
-    let Some(home) = env::var_os("HOME") else {
+    let Some(project_dir) = project_directory() else {
         report_command_failure("Cannot run tests: HOME is not set", "terminal.log");
         return ExitCode::FAILURE;
     };
 
-    let cli_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle/cli");
+    let cli_dir = project_dir.join("cli");
     let mut succeeded = true;
 
     for mut command in test_commands(&cli_dir, suite) {
@@ -558,7 +533,7 @@ fn run_logged_command_to(command: &mut Command, log_name: &str) -> io::Result<Ex
 }
 
 fn run_dev() -> ExitCode {
-    let Some(home) = env::var_os("HOME") else {
+    let Some(project_dir) = project_directory() else {
         report_command_failure(
             "Cannot run development services: HOME is not set",
             "terminal.log",
@@ -566,28 +541,26 @@ fn run_dev() -> ExitCode {
         return ExitCode::FAILURE;
     };
 
-    let project_dir = PathBuf::from(home).join("github.com/loicbourgois/gravitle");
-
-    let mut command = Command::new("uv");
+    let mut command = python_command();
     command
-        .args(["run", "--no-project", "--with", "pyyaml", "python", "-u"])
         .arg(project_dir.join("cli/scripts/dev.py"))
         .current_dir(&project_dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit());
+        .stdin(Stdio::inherit());
 
-    // Wait for initialization, not for the detached log worker's output.
-    match command.status() {
+    match run_logged_command(&mut command) {
         Ok(status) => exit_code_from_status(status),
         Err(error) => {
             report_command_failure(
-                &format!("Failed to run development services: {error}"),
+                &format!("Failed to run or log development services: {error}"),
                 "terminal.log",
             );
             ExitCode::FAILURE
         }
     }
+}
+
+fn project_directory() -> Option<PathBuf> {
+    env::var_os("HOME").map(|home| PathBuf::from(home).join("github.com/loicbourgois/gravitle"))
 }
 
 fn exit_code_from_status(status: ExitStatus) -> ExitCode {

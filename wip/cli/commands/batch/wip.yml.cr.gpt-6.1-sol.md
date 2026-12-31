@@ -1,6 +1,8 @@
 # Reasoning
 
-The supplied batch implementation matches the specified ordering, batch limits, verbosity, live refresh, WIP-file freshness, log-input exclusion, and ignore handling. No TODO markers were found in the supplied code.
+The supplied batch implementation already loads configuration at runtime, applies priority and batch limits, launches selected actions in parallel, and refreshes completed actions. It also implements the specified dry-run verbosity, timestamp handling, ignored-command validation, and log-file change detection.
+
+No TODOs appear in the supplied code.
 
 # Executive summary
 

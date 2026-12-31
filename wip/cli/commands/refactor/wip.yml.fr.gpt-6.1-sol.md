@@ -1,6 +1,6 @@
 # Reasoning
 
-The `g batch` terminal timestamp rule is an explicit command-specific exception. The command lists do not state that they are exhaustive, so their differences do not establish a contradiction.
+No mutually incompatible requirements were identified. The terminal timestamp rule for `g batch` is an explicit exception to the general logging rule, not a contradiction.
 
 # Executive summary
 

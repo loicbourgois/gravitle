@@ -1,4 +1,5 @@
-use crate::logging::{CommandLog, display_path};
+use super::appended_path;
+use crate::logging::{CommandLog, ResponseStatus, display_path};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
@@ -24,6 +25,12 @@ struct CommandSpec {
     inputs: Vec<String>,
 }
 
+enum ResponseState {
+    Stale(SystemTime),
+    Review,
+    Ok,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Tag {
     Ok,
@@ -43,34 +50,6 @@ impl Tag {
     }
 }
 
-enum ResponseStatus {
-    MissingContext,
-    Review,
-    Ok,
-    Error,
-}
-
-impl ResponseStatus {
-    fn parse(response: &str) -> Self {
-        let status = response
-            .lines()
-            .rev()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or_default()
-            .chars()
-            .filter(|character| !character.is_whitespace())
-            .collect::<String>()
-            .to_lowercase();
-
-        match status.as_str() {
-            "missingcontext" => Self::MissingContext,
-            "review" => Self::Review,
-            "ok" => Self::Ok,
-            _ => Self::Error,
-        }
-    }
-}
-
 struct Input {
     path: PathBuf,
     modified: SystemTime,
@@ -80,6 +59,49 @@ struct Entry {
     tag: Tag,
     path: PathBuf,
     details: Vec<String>,
+}
+
+fn inspect_response(
+    response: &Path,
+    inputs: &BTreeMap<PathBuf, SystemTime>,
+) -> std::result::Result<ResponseState, String> {
+    let response_modified = fs::metadata(response)
+        .and_then(|metadata| {
+            if metadata.is_file() {
+                metadata.modified()
+            } else {
+                Err(io::Error::other("response is not a file"))
+            }
+        })
+        .map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                format!("[missing] {}", display_path(response))
+            } else {
+                format!(
+                    "cannot inspect response {}: {error}",
+                    display_path(response)
+                )
+            }
+        })?;
+
+    if inputs
+        .values()
+        .any(|input_modified| *input_modified > response_modified)
+    {
+        return Ok(ResponseState::Stale(response_modified));
+    }
+
+    let contents = fs::read_to_string(response)
+        .map_err(|error| format!("cannot read response {}: {error}", display_path(response)))?;
+
+    match ResponseStatus::parse(&contents) {
+        ResponseStatus::Review | ResponseStatus::MissingContext => Ok(ResponseState::Review),
+        ResponseStatus::Ok => Ok(ResponseState::Ok),
+        ResponseStatus::Error => Err(format!(
+            "invalid response status: {}",
+            display_path(response)
+        )),
+    }
 }
 
 pub fn run(verbose: bool) -> ExitCode {
@@ -114,8 +136,9 @@ pub fn run(verbose: bool) -> ExitCode {
 }
 
 fn overview(verbose: bool) -> Result<String> {
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let root = PathBuf::from(home).join("github.com/loicbourgois/gravitle/wip");
+    let root = crate::project_directory()
+        .ok_or("HOME is not set")?
+        .join("wip");
     let config: Config = serde_yaml::from_str(include_str!("../../config.yml"))?;
     let mut paths = Vec::new();
 
@@ -197,21 +220,20 @@ fn strings(document: &Value, field: &str, required: bool, issues: &mut Vec<Strin
         issues.push(minimum_message());
     }
 
-    if values
+    let entries: Vec<String> = values
         .iter()
-        .any(|value| value.as_str().is_none_or(|value| value.trim().is_empty()))
-    {
+        .filter_map(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(str::to_owned)
+        .collect();
+
+    if entries.len() != values.len() {
         issues.push(format!(
             "[invalid] `.{field}` entries must be nonempty strings"
         ));
     }
 
-    values
-        .iter()
-        .filter_map(Value::as_str)
-        .filter(|value| !value.trim().is_empty())
-        .map(str::to_owned)
-        .collect()
+    entries
 }
 
 fn model_short_name(route: &str) -> Option<&str> {
@@ -255,33 +277,64 @@ fn input_path(base: &Path, entry: &str) -> PathBuf {
     normalized
 }
 
-fn appended_path(path: &Path, suffix: &str) -> PathBuf {
-    let mut output = path.as_os_str().to_owned();
-    output.push(suffix);
-    PathBuf::from(output)
-}
-
 fn collect_models(document: &Value, issues: &mut Vec<String>) -> Vec<String> {
     let routes = strings(document, "models", true, issues);
     let mut models = Vec::new();
     let mut output_names = BTreeSet::new();
 
     for route in routes {
-        match model_short_name(&route) {
-            Some(short) if output_names.insert(short.to_owned()) => {
-                models.push(short.to_owned());
-            }
-            Some(short) => issues.push(format!(
-                "[invalid] `.models` has colliding response filenames: {short}"
-            )),
-            None => issues.push(format!(
+        let Some(short) = model_short_name(&route) else {
+            issues.push(format!(
                 "[invalid] `.models` contains an unsupported route: {route}"
-            )),
+            ));
+            continue;
+        };
+
+        if !output_names.insert(short.to_owned()) {
+            issues.push(format!(
+                "[invalid] `.models` has colliding response filenames: {short}"
+            ));
+            continue;
         }
+
+        models.push(short.to_owned());
     }
 
     models
 }
+
+fn inspect_input(source: PathBuf, field: &str, issues: &mut Vec<String>) -> Option<Input> {
+    let modification_time = match fs::metadata(&source) {
+        Ok(metadata) if metadata.is_file() => metadata.modified(),
+        Ok(_) => {
+            issues.push(format!(
+                "[invalid] `.{field}` must reference files: {}",
+                display_path(&source)
+            ));
+            return None;
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            issues.push(format!("[missing] {}", display_path(&source)));
+            return None;
+        }
+        Err(error) => Err(error),
+    };
+
+    match modification_time {
+        Ok(modified) => Some(Input {
+            path: source,
+            modified,
+        }),
+        Err(error) => {
+            issues.push(format!(
+                "[invalid] `.{field}` cannot inspect {}: {error}",
+                display_path(&source)
+            ));
+            None
+        }
+    }
+}
+
 fn collect_inputs(
     base: &Path,
     sections: &BTreeMap<String, Vec<String>>,
@@ -313,28 +366,8 @@ fn collect_inputs(
                 continue;
             }
 
-            match fs::metadata(&source) {
-                Ok(metadata) if metadata.is_file() => match metadata.modified() {
-                    Ok(modified) => files.push(Input {
-                        path: source,
-                        modified,
-                    }),
-                    Err(error) => issues.push(format!(
-                        "[invalid] `.{field}` cannot inspect {}: {error}",
-                        display_path(&source)
-                    )),
-                },
-                Ok(_) => issues.push(format!(
-                    "[invalid] `.{field}` must reference files: {}",
-                    display_path(&source)
-                )),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    issues.push(format!("[missing] {}", display_path(&source)));
-                }
-                Err(error) => issues.push(format!(
-                    "[invalid] `.{field}` cannot inspect {}: {error}",
-                    display_path(&source)
-                )),
+            if let Some(input) = inspect_input(source, field, issues) {
+                files.push(input);
             }
         }
 
@@ -344,12 +377,31 @@ fn collect_inputs(
     inputs
 }
 
-fn inspect_wip(path: &Path, config: &Config, verbose: bool) -> Result<BTreeMap<Tag, Vec<String>>> {
-    let document: Value = serde_yaml::from_str(&fs::read_to_string(path)?)?;
+fn collect_command_inputs(
+    path: &Path,
+    wip_modified: SystemTime,
+    command: &CommandSpec,
+    inputs: &BTreeMap<String, Vec<Input>>,
+) -> BTreeMap<PathBuf, SystemTime> {
+    let mut command_inputs = BTreeMap::from([(path.to_path_buf(), wip_modified)]);
 
-    if !document.is_object() {
-        return Err("WIP YAML must be a mapping".into());
+    for field in command.inputs.iter().map(String::as_str).chain(["rules"]) {
+        if field == "logs" {
+            continue;
+        }
+
+        if let Some(files) = inputs.get(field) {
+            for input in files {
+                command_inputs.insert(input.path.clone(), input.modified);
+            }
+        }
     }
+
+    command_inputs
+}
+
+fn inspect_wip(path: &Path, config: &Config, verbose: bool) -> Result<BTreeMap<Tag, Vec<String>>> {
+    let document = super::load_wip_document(path)?;
 
     let mut issues = Vec::new();
     let models = collect_models(&document, &mut issues);
@@ -382,21 +434,18 @@ fn inspect_wip(path: &Path, config: &Config, verbose: bool) -> Result<BTreeMap<T
     }
 
     let wip_modified = fs::metadata(path)?.modified()?;
+    let wip_source = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let wip_is_log = sections["logs"]
+        .iter()
+        .any(|entry| input_path(base, entry) == wip_source);
+
     let mut groups = BTreeMap::new();
 
     for command in &config.commands {
-        let mut command_inputs = BTreeMap::from([(path.to_path_buf(), wip_modified)]);
+        let mut command_inputs = collect_command_inputs(path, wip_modified, command, &inputs);
 
-        for field in command.inputs.iter().map(String::as_str).chain(["rules"]) {
-            if field == "logs" {
-                continue;
-            }
-
-            if let Some(files) = inputs.get(field) {
-                for input in files {
-                    command_inputs.insert(input.path.clone(), input.modified);
-                }
-            }
+        if wip_is_log {
+            command_inputs.remove(path);
         }
 
         inspect_command(
@@ -427,11 +476,7 @@ fn append_ok_group(
 
     lines.push(format!("    g {} {}", command.command, display_path(path)));
     lines.extend(responses);
-    lines.extend(
-        inputs
-            .keys()
-            .map(|input| format!("        [  ok  ] {}", display_path(input))),
-    );
+    lines.extend(inputs.keys().map(|input| file_status_line(input, false)));
 }
 
 fn inspect_command(
@@ -450,67 +495,28 @@ fn inspect_command(
     for model in models {
         let response = appended_path(path, &format!("{}{model}.md", command.response));
 
-        let modified = fs::metadata(&response).and_then(|metadata| {
-            if metadata.is_file() {
-                metadata.modified()
-            } else {
-                Err(io::Error::other("response is not a file"))
-            }
-        });
+        match inspect_response(&response, inputs) {
+            Ok(ResponseState::Stale(response_modified)) => {
+                for (input, input_modified) in inputs {
+                    let recent = *input_modified > response_modified;
 
-        let modified = match modified {
-            Ok(modified) => modified,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                pending.push(format!("[missing] {}", display_path(&response)));
-                continue;
-            }
-            Err(error) => {
-                pending.push(format!(
-                    "cannot inspect response {}: {error}",
-                    display_path(&response)
-                ));
-                continue;
-            }
-        };
-
-        if inputs
-            .values()
-            .any(|input_modified| *input_modified > modified)
-        {
-            for (input, input_modified) in inputs {
-                let recent = *input_modified > modified;
-
-                if recent || verbose {
-                    execution_inputs
-                        .entry(input.clone())
-                        .and_modify(|current| *current |= recent)
-                        .or_insert(recent);
-                }
-            }
-            continue;
-        }
-
-        match fs::read_to_string(&response) {
-            Ok(contents) => match ResponseStatus::parse(&contents) {
-                ResponseStatus::Review | ResponseStatus::MissingContext => {
-                    reviews.push(format!("    open {}", display_path(&response)));
-                }
-                ResponseStatus::Ok => {
-                    if verbose {
-                        ok.push(format!("        [  ok  ] {}", display_path(&response)));
+                    if recent || verbose {
+                        execution_inputs
+                            .entry(input.clone())
+                            .and_modify(|current| *current |= recent)
+                            .or_insert(recent);
                     }
                 }
-                ResponseStatus::Error => {
-                    pending.push(format!(
-                        "invalid response status: {}",
-                        display_path(&response)
-                    ));
+            }
+            Ok(ResponseState::Review) => {
+                reviews.push(format!("    open {}", display_path(&response)));
+            }
+            Ok(ResponseState::Ok) => {
+                if verbose {
+                    ok.push(file_status_line(&response, false));
                 }
-            },
-            Err(error) => pending.push(format!(
-                "cannot read response {}: {error}",
-                display_path(&response)
-            )),
+            }
+            Err(issue) => pending.push(issue),
         }
     }
 
@@ -530,8 +536,7 @@ fn inspect_command(
         lines.extend(pending.into_iter().map(|line| format!("        {line}")));
 
         for (input, recent) in execution_inputs {
-            let label = if recent { "recent" } else { "  ok  " };
-            lines.push(format!("        [{label}] {}", display_path(&input)));
+            lines.push(file_status_line(&input, recent));
         }
     }
 
@@ -540,13 +545,14 @@ fn inspect_command(
         lines.extend(reviews);
 
         if verbose {
-            lines.extend(
-                inputs
-                    .keys()
-                    .map(|input| format!("        [  ok  ] {}", display_path(input))),
-            );
+            lines.extend(inputs.keys().map(|input| file_status_line(input, false)));
         }
     }
 
     append_ok_group(path, command, inputs, ok, groups);
+}
+
+fn file_status_line(path: &Path, recent: bool) -> String {
+    let label = if recent { "recent" } else { "  ok  " };
+    format!("        [{label}] {}", display_path(path))
 }

@@ -1,8 +1,7 @@
-commands:
-  - g code ~/github.com/github.com/loicbourgois/gravitle/wip/flux/wip.yml
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
-  # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
+ignore:
+  refactor: true
 specifications:
   - file://./../../../gravitle/specifications/flux/README.md
 implementation:
@@ -16,7 +15,4 @@ logs:
   - file://./../../../gravitle/logs/lint.log
 rules:
   - n/a
-  - crete new files if needed
-  - keep the code tight, refactor as you go
-  - use camel_case
-  - for markdown, no tables. use sections and lists instead
+  

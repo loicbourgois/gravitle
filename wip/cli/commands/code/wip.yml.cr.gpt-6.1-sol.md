@@ -1,17 +1,19 @@
 # Reasoning
 
-The supplied `g code` implementation already:
-- Parses the last nonempty line, removing whitespace and ignoring case.
-- Treats unrecognized statuses as errors and uses the specified symbols.
-- Uses the required prompt template and output filenames.
+The supplied `g code` implementation matches the specifications:
+- Uses `code/prompt.md` and loads the specified context sections.
+- Writes `.cp.md` prompts and `.cr.<model_short>.md` responses.
 - Runs model requests concurrently.
-- Replaces command logs per run, with UTC timestamps and home-directory anonymization.
+- Parses the last nonempty response line using the required normalization; unrecognized statuses become errors.
+- Displays the specified status symbols.
+- Replaces each run’s command log, includes UTC timestamps, and anonymizes absolute paths.
 
-No TODOs are present in the supplied implementation.
+No TODOs appear in the supplied implementation. The lint warning concerns batch code, outside this task’s scope.
 
 # Executive summary
 
-- No changes required.
+- No changes needed for `g code`.
+- No tests added.
 
 # Updates
 
