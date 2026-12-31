@@ -1,6 +1,6 @@
 # Reasoning
 
-The specification’s animated booster exhaust requirement is compatible with the reference: activated booster exhaust offsets already vary through `Math.random()` on each draw. No concrete contradictory requirements are established by the supplied material.
+The animation requirement is compatible with the Starlight reference: `draw_particles.js` randomizes both booster-exhaust offsets using `Math.random()` whenever activated boosters are drawn, and `draw_particles.md` documents those same offsets. No concrete contradictory requirements were found.
 
 # Executive summary
 

@@ -1,15 +1,11 @@
 # Reasoning
 
-The supplied implementation already provides Starlight-style disk rendering, configured draw order, two booster exhaust layers, and 16-disk headlight beams.
-
-Booster exhaust is animated: the render loop calls `animate()` every frame, randomizing exhaust positions within each layer’s configured distance range.
-
-No TODOs are present in the supplied implementation.
+The supplied implementation already provides Starlight-style disk rendering, material-prioritized links, layered booster exhaust, and headlight beams. Exhaust positions are randomized every frame through `animate()`. No TODOs appear in the supplied code.
 
 # Executive summary
 
-- No changes required for specification 001.
-- Booster exhaust animation is already implemented.
+- Animated booster exhaust is already implemented.
+- No specification-driven changes are needed.
 
 # Updates
 

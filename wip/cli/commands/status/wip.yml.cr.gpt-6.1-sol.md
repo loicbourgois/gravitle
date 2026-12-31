@@ -1,8 +1,13 @@
 # Reasoning
 
-The status implementation already excludes `.logs` files, rejects emoji-prefixed statuses, classifies stale responses as execution work, and orders tags by the specified priority. OK entries appear only with `--verbose`.
+The supplied implementation already:
+- Excludes `.logs` files from validation and freshness checks.
+- Checks response freshness before assigning review status.
+- Parses the last nonempty status line and rejects emoji-prefixed statuses.
+- Hides OK entries unless `--verbose` is set.
+- Orders entries as OK, execution, review, then repair.
 
-No TODOs are present in the supplied code.
+No TODOs appear in the supplied code.
 
 # Executive summary
 

@@ -1,13 +1,13 @@
 # Reasoning
 
 The supplied implementation matches the specifications:
-- Runs both Docker services and the custom watcher, streaming their logs while keeping `g dev` in the foreground.
-- Serializes repeated invocations, stops the previous session, and prevents its cleanup from stopping the replacement.
-- Forwards watcher events once and avoids duplicate logging through delegated output.
-- Retains Docker logs at the specified paths, with both limits configured to 100.
-- Formats nginx access logs as `GET {code} {path}`.
+- Runs `front`, `moonlighter_watch`, and the custom watcher while blocking in the foreground.
+- Serializes repeated invocations, stops the previous session, and starts replacements.
+- Forwards each component’s logs through one output path.
+- Retains the configured 100 Docker log lines in the required files.
+- Configures nginx access logs as `GET {code} {path}`.
 
-No TODOs appear in the supplied code. Assessment is based on the provided source; runtime behavior was not verified.
+No TODO markers are present in the supplied code.
 
 # Executive summary
 

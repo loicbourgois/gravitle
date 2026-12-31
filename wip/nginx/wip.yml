@@ -5,5 +5,6 @@ specifications:
 implementation:
   - file://./../../../gravitle/docker-compose.yml
   - file://./../../../gravitle/nginx/local.conf
+  - file://./../../../gravitle/nginx/local_deployed.conf
 rules:
   - n/a

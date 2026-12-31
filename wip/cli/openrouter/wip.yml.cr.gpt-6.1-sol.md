@@ -1,12 +1,11 @@
 # Reasoning
 
-The supplied core implementation supports all specified route formats. OpenRouter requests enforce the selected provider through `provider.only` and `allow_fallbacks: false`. No TODOs appear in the supplied core code.
+The supplied OpenRouter implementation matches the specified route formats, preserves namespaced model IDs, forwards reasoning effort, and enforces the selected provider with fallbacks disabled. No TODOs appear in the supplied OpenRouter code.
 
 # Executive summary
 
-- Router, provider, model, and reasoning are parsed as specified.
-- Direct OpenAI routes bypass OpenRouter.
-- No changes are needed.
+- Core OpenRouter functionality conforms to the specifications.
+- No changes or additional tests needed.
 
 # Updates
 

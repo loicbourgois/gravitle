@@ -1,0 +1,20 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+references:
+  - file://./../../../../../gravitle/specifications/cli/commands/batch/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/status/README.md
+  - file://./../../../../../gravitle/cli/src/commands/status/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/batch/mod.rs
+specifications:
+  - file://./../../../../../gravitle/specifications/cli/commands/cleanup/README.md
+  - file://./../../../../../gravitle/specifications/cli/commands/README.md
+implementation:
+  - file://./../../../../../gravitle/cli/src/commands/cleanup/mod.rs
+  - file://./../../../../../gravitle/cli/src/commands/mod.rs
+  - file://./../../../../../gravitle/cli/src/main.rs
+  - file://./../../../../../gravitle/cli/Cargo.toml
+  - file://./../../../../../gravitle/cli/src/logging.rs
+logs:
+  - file://./../../../../../gravitle/logs/lint.log
+rules:
+  - focus on `g cleanup`

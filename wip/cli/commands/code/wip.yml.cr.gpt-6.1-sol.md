@@ -1,19 +1,17 @@
 # Reasoning
 
 The supplied `g code` implementation matches the specifications:
-- Uses `code/prompt.md` and loads the specified context sections.
-- Writes `.cp.md` prompts and `.cr.<model_short>.md` responses.
-- Runs model requests concurrently.
-- Parses the last nonempty response line using the required normalization; unrecognized statuses become errors.
-- Displays the specified status symbols.
-- Replaces each run’s command log, includes UTC timestamps, and anonymizes absolute paths.
+- Uses `code/prompt.md` and the required output filenames.
+- Runs model requests in parallel.
+- Parses the last nonempty response line using the specified normalization; unrecognized statuses become errors.
+- Displays the required status symbols.
+- Replaces the command log each run, timestamps messages in UTC, and anonymizes absolute paths.
 
-No TODOs appear in the supplied implementation. The lint warning concerns batch code, outside this task’s scope.
+No TODOs are present in the supplied implementation.
 
 # Executive summary
 
-- No changes needed for `g code`.
-- No tests added.
+- No changes required for `g code`.
 
 # Updates
 
