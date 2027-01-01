@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+cargo clippy --all-targets --all-features -- \
+    -W clippy::all \
+    -W clippy::pedantic \
+    -W clippy::nursery \
+    -W clippy::cargo \
+    -W clippy::restriction \
+    -A clippy::single_call_fn \
+    -A clippy::shadow_reuse \
+    -A clippy::arithmetic_side_effects \
+    -A clippy::cast_possible_wrap \
+    -A clippy::question_mark_used \
+    -A clippy::implicit_return \
+    -A clippy::missing_docs_in_private_items \
+    -A clippy::float_arithmetic \
+    -A clippy::pattern_type_mismatch \
+    -A clippy::cast_precision_loss \
+    -A clippy::as_conversions \
+    -A clippy::integer_division_remainder_used \
+    -A clippy::min_ident_chars \
+    -A clippy::default_numeric_fallback \
+    -A clippy::unreachable \
+    -A clippy::indexing_slicing \
+    -A clippy::cast_possible_truncation \
+    -A clippy::needless_range_loop \
+    -A clippy::print_stdout \
+    -A clippy::option_if_let_else \
+    -A clippy::absolute_paths \
+    -A clippy::integer_division \
+    -A clippy::needless_pass_by_value \
+    -A clippy::cast_sign_loss \
+    -A clippy::arbitrary_source_item_ordering \
+    -A clippy::missing_const_for_fn \
+    -A clippy::cast_lossless \
+    -A clippy::suboptimal_flops \
+    -A clippy::derive_partial_eq_without_eq \
+    -A clippy::renamed_function_params \
+    -A clippy::std_instead_of_core \
+    -A clippy::pub_with_shorthand \
+    -A clippy::str_to_string \
+    -A clippy::imprecise_flops \
+    -A clippy::unwrap_used \
+    -A clippy::unnecessary_unwrap \
+    -A clippy::missing_asserts_for_indexing \
+    -A clippy::else_if_without_else \
+    -A clippy::redundant_type_annotations \
+    -A clippy::decimal_literal_representation \
+    -A clippy::mod_module_files \
+    -A clippy::map_with_unused_argument_over_ranges \
+    -A clippy::missing_assert_message \
+    -A clippy::float_cmp_const \
+    -A clippy::needless_type_cast \
+    -A clippy::redundant_pub_crate \
+    -A clippy::std_instead_of_alloc \
+    -A clippy::unnested_or_patterns \
+    -A clippy::multiple_crate_versions \
+    -A clippy::separated_literal_suffix \
+    -A clippy::partial_pub_fields \
+    -A clippy::blanket_clippy_restriction_lints \
+    -A clippy::use_self \
+    -A clippy::similar_names \
+    -A clippy::multiple_inherent_impl \
+    -A clippy::non_ascii_literal \
+    -A clippy::missing_trait_methods \
+    -A clippy::useless_let_if_seq \
+    -A clippy::unseparated_literal_suffix \
+    "$@" 2>&1 | tee lint.log

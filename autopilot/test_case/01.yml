@@ -1,0 +1,5 @@
+id: "01"
+name: straight_line
+start: [0.5, 0.25]
+stars:
+  - [0.5, 0.75]

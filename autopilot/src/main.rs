@@ -1,0 +1,136 @@
+use std::error::Error;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::thread;
+use wasm_bindgen::prelude::wasm_bindgen;
+
+mod autopilot;
+mod controller;
+mod world_adapter;
+mod evaluate;
+mod maths;
+mod pilot_01_naive;
+mod pilot_02_pid;
+mod pilot_03_advanced;
+mod pilot_04_mistral;
+mod pilot_05_gpt;
+mod pilot_06_gemini;
+mod png;
+mod report;
+mod ship;
+mod stats;
+mod testcase;
+
+use autopilot::Autopilot;
+use controller::Controller;
+use world_adapter::{make_world, particles};
+use evaluate::evaluate;
+use png::{ImageTrace, save_png};
+use report::write_report;
+use ship::{
+    BoosterSnapshot, SHIP_PARTICLE_DIAMETER, ShipBlueprint, ShipSnapshot,
+    ShipState, load_ship, ship_snapshot, ship_state,
+};
+use stats::Stats;
+use testcase::{Asteroid, TestCase};
+
+// Compile the original Starlight implementations unchanged.
+#[path = "../../front/starlight/engine/src/kind.rs"]
+mod kind;
+#[path = "../../front/starlight/engine/src/link.rs"]
+mod link;
+#[path = "../../front/starlight/engine/src/math.rs"]
+mod math;
+#[path = "../../front/starlight/engine/src/particle.rs"]
+mod particle;
+#[path = "../../front/starlight/engine/src/point.rs"]
+mod point;
+#[path = "../../front/starlight/engine/src/sfc32.rs"]
+mod sfc32;
+#[path = "../../front/starlight/engine/src/world.rs"]
+mod world;
+
+use kind::Kind;
+use particle::Particle;
+use world::{UserKind, World};
+
+type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
+
+fn main() -> Result<()> {
+    let mut arguments = std::env::args().skip(1);
+    let max_steps = arguments
+        .next()
+        .map(|value| value.parse::<u32>())
+        .transpose()?
+        .unwrap_or(20_000);
+    let output =
+        PathBuf::from(arguments.next().unwrap_or_else(|| "output".to_owned()));
+
+    if max_steps == 0 || arguments.next().is_some() {
+        return Err(
+            "usage: evaluate.sh [positive_max_steps] [output_directory]".into(),
+        );
+    }
+
+    let cases = ["01.yml", "02.yml", "03.yml", "04.yml", "05.yml"]
+        .into_iter()
+        .map(|filename| -> Result<TestCase> {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("test_case")
+                .join(filename);
+            Ok(serde_yaml::from_str(&fs::read_to_string(path)?)?)
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    fs::create_dir_all(&output)?;
+
+    let mut workers = Vec::new();
+    for autopilot in [
+        Autopilot::Naive,
+        Autopilot::Pid,
+        Autopilot::Advanced,
+        Autopilot::Mistral,
+        Autopilot::Gpt,
+        Autopilot::Gemini,
+    ] {
+        for case in cases.iter().cloned() {
+            let directory = output.clone();
+            workers.push(thread::spawn(move || {
+                evaluate(autopilot, case, max_steps, &directory)
+            }));
+        }
+    }
+
+    // Join every worker, including when another worker fails.
+    let outcomes: Vec<Result<Stats>> = workers
+        .into_iter()
+        .map(|worker| match worker.join() {
+            Ok(result) => result,
+            Err(_) => Err("evaluation worker panicked".into()),
+        })
+        .collect();
+    let results: Vec<Stats> = outcomes.into_iter().collect::<Result<_>>()?;
+
+    write_report(&output, &results)?;
+
+    let home = fs::canonicalize(
+        std::env::var_os("HOME").ok_or("HOME is not set")?,
+    )?;
+    let directory = fs::canonicalize(&output)?;
+    let mut ancestor = home.as_path();
+    let mut display = PathBuf::from("~");
+
+    while !directory.starts_with(ancestor) {
+        display.push("..");
+        ancestor = ancestor
+            .parent()
+            .ok_or("HOME and output must share a filesystem root")?;
+    }
+
+    let display = display.join(directory.strip_prefix(ancestor)?);
+    for filename in ["report.md", "report.png", "report.html"] {
+        println!("{}", display.join(filename).display());
+    }
+
+    Ok(())
+}

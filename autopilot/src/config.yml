@@ -1,0 +1,15 @@
+transparency: 0.05
+ship_period: 5
+colors:
+  background: [13, 17, 23]
+  border: [48, 54, 61]
+  ship: [88, 166, 255]
+  boost_left_on: [56, 139, 253]
+  boost_left_off: [165, 214, 255]
+  boost_right_on: [240, 136, 62]
+  boost_right_off: [255, 213, 177]
+  star: [227, 179, 65]
+  asteroid: [139, 148, 158]
+  start: [63, 185, 80]
+  star_ship: [188, 140, 255]
+  end_ship: [248, 81, 73]

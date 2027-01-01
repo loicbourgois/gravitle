@@ -36,29 +36,6 @@ pub fn collision_response_v2(p1: &Cri, p2: &Cri) -> Point {
     }
 }
 
-// pub fn collision_response_v1(p1: &Cri, p2: &Cri) -> Point {
-//     // https://en.wikipedia.org/wiki/Elastic_collision#Two-dimensional_collision_with_two_moving_objects
-//     let delta_velocity = Point {
-//         x: p1.dp.x - p2.dp.x,
-//         y: p1.dp.y - p2.dp.y,
-//     };
-//     let delta_position = Point {
-//         x: p1.np.x - p2.np.x,
-//         y: p1.np.y - p2.np.y,
-//     };
-//     let mass_1 = 1.0;
-//     let mass_2 = 1.0;
-//     let mass_factor = 2.0 * mass_2 / (mass_2 + mass_1);
-//     let dot_vp = dot(delta_velocity, delta_position);
-//     let distance_ = distance(Point { x: 0.0, y: 0.0 }, delta_position);
-//     let distance_squared = distance_ * distance_;
-//     let factor = mass_factor * dot_vp / distance_squared;
-//     // return acceleration
-//     Point {
-//         x: delta_position.x * factor,
-//         y: delta_position.y * factor,
-//     }
-// }
 
 pub fn delta(a: Point, b: Point) -> Point {
     Point {
@@ -66,11 +43,6 @@ pub fn delta(a: Point, b: Point) -> Point {
         y: b.y - a.y,
     }
 }
-
-// pub fn distance_sqrd(a: Point, b: Point) -> f32 {
-//     let dp = delta(a, b);
-//     dp.x * dp.x + dp.y * dp.y
-// }
 
 /// Facilitates going "around" the map by handling toroidal boundary conditions.
 ///

@@ -1,0 +1,24 @@
+autopilot_id: '03'
+autopilot: advanced
+test_id: '03'
+test_case: wrap_around
+max_steps: 20000
+steps: 1064
+success: true
+end_condition: all_stars_lighted
+stars_total: 2
+stars_lighted: 2
+targets:
+- - 0.95
+  - 0.05
+- - 0.05
+  - 0.05
+planned_distance: 0.5924428908967299
+path_length: 1.5721201813081689
+asteroid_contact_steps: 0
+fuel_used: 1480
+victory_duration: 1063
+final_center:
+- 0.09074052621920901
+- 0.03050784977773826
+elapsed_ms: 998.3347500000001
