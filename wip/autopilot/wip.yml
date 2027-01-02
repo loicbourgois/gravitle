@@ -1,7 +1,7 @@
 models:
   - openrouter/openai/openai/gpt-6.1-sol/high
-  - openrouter/mistral/mistralai/mistral-5-flash/high
-  - openrouter/google-vertex/google/gemini-helium/high
+  # - openrouter/mistral/mistralai/mistral-5-flash/high
+  # - openrouter/google-vertex/google/gemini-helium/high
 ignore:
   refactor: true
 references:
@@ -12,12 +12,6 @@ references:
   - file://./../../../gravitle/generate/blueprint/__init__.py
   - file://./../../../gravitle/blueprint/ship.txt
   # 
-  - file://./../../../gravitle/specifications/autopilot/pilot_04_mistral.md
-  - file://./../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs
-  - file://./../../../gravitle/specifications/autopilot/pilot_05_gpt.md
-  - file://./../../../gravitle/autopilot/src/pilot_05_gpt/mod.rs
-  - file://./../../../gravitle/specifications/autopilot/pilot_06_gemini.md
-  - file://./../../../gravitle/autopilot/src/pilot_06_gemini/mod.rs
 specifications:
   - file://./../../../gravitle/specifications/autopilot/README.md
   - file://./../../../gravitle/specifications/autopilot/test_case_01.md
@@ -28,6 +22,9 @@ specifications:
   - file://./../../../gravitle/specifications/autopilot/pilot_01_naive.md
   - file://./../../../gravitle/specifications/autopilot/pilot_02_pid.md
   - file://./../../../gravitle/specifications/autopilot/pilot_03_advanced.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_04_mistral.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_05_gpt.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_06_gemini.md
 implementation:
   - file://./../../../gravitle/autopilot/evaluate.sh
   - file://./../../../gravitle/autopilot/lint.sh
@@ -57,6 +54,9 @@ implementation:
   - file://./../../../gravitle/wip/autopilot/pilot_04_mistral/wip.yml
   - file://./../../../gravitle/wip/autopilot/pilot_05_gpt/wip.yml
   - file://./../../../gravitle/wip/autopilot/pilot_06_gemini/wip.yml
+  - file://./../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_05_gpt/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_06_gemini/mod.rs
 logs:
   - file://./../../../gravitle/autopilot/lint.log
 rules:

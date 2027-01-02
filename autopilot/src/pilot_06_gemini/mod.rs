@@ -488,8 +488,8 @@ fn attitude_command(
 
     if want_thrust
         && e.abs() < 0.12
-        && ((e * kin.omega > 0.0 && kin.omega.abs() <= omega_des_mag)
-            || kin.omega.abs() < omega_deadband)
+        && e * kin.omega > 0.0
+        && kin.omega.abs() <= omega_des_mag
     {
         return [true, true];
     }
@@ -580,9 +580,15 @@ impl ObstacleMap {
         }
         let speed = speed_sq.sqrt();
         let max_horizon = speed / kin.a_max + kin.t_flip;
+        let final_hit_radius = ship_radius * 0.6 + 0.005;
         let final_info = final_goal.map(|goal| {
             let to_star = torus_vec(kin.center, goal);
-            (norm(to_star), dot(to_star, kin.vel) / speed_sq)
+            let star_t_cpa = dot(to_star, kin.vel) / speed_sq;
+            let star_miss = norm([
+                to_star[0] - kin.vel[0] * star_t_cpa,
+                to_star[1] - kin.vel[1] * star_t_cpa,
+            ]);
+            (norm(to_star), star_t_cpa, star_miss)
         });
 
         let mut best_t = f64::INFINITY;
@@ -595,9 +601,10 @@ impl ObstacleMap {
             if t_cpa <= 0.0 || t_cpa > max_horizon {
                 continue;
             }
-            if let Some((star_dist, star_t_cpa)) = final_info
+            if let Some((star_dist, star_t_cpa, star_miss)) = final_info
                 && star_t_cpa > 0.0
                 && star_t_cpa < t_cpa
+                && star_miss < final_hit_radius
                 && star_dist + ship_radius * 0.5 < obs_dist - radius
             {
                 continue;
@@ -871,16 +878,23 @@ fn segment_point_clearance(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> f64 {
     if ab_sq < 1e-12 {
         return torus_distance(a, p);
     }
-    let mid = [
-        wrap_unit(a[0] + 0.5 * ab[0]),
-        wrap_unit(a[1] + 0.5 * ab[1]),
-    ];
-    let mp = torus_vec(mid, p);
-    let ap = [mp[0] + 0.5 * ab[0], mp[1] + 0.5 * ab[1]];
-    let t = (dot(ap, ab) / ab_sq).clamp(0.0, 1.0);
-    let closest = [ap[0] - ab[0] * t, ap[1] - ab[1] * t];
-    norm(closest)
+    let ap_base = torus_vec(a, p);
+    let mut best_sq = f64::INFINITY;
+    for oy in [-1.0, 0.0, 1.0] {
+        for ox in [-1.0, 0.0, 1.0] {
+            let ap = [ap_base[0] + ox, ap_base[1] + oy];
+            let t = (dot(ap, ab) / ab_sq).clamp(0.0, 1.0);
+            let dx = ap[0] - ab[0] * t;
+            let dy = ap[1] - ab[1] * t;
+            let d_sq = dx * dx + dy * dy;
+            if d_sq < best_sq {
+                best_sq = d_sq;
+            }
+        }
+    }
+    best_sq.sqrt()
 }
+
 enum Guidance {
     Direct([bool; 2]),
     Steer { accel: [f64; 2], thrust: bool },
@@ -903,7 +917,7 @@ fn final_guidance(
     let speed_sq = dot(kin.vel, kin.vel);
 
     let hit_radius = ship_radius * 0.6 + 0.005;
-    let on_course_t_cpa = if speed_sq > 1e-10
+    let on_course = if speed_sq > 1e-10
         && v_par > 0.0
         && map.segment_clear(kin.center, goal, ship_radius)
     {
@@ -912,16 +926,22 @@ fn final_guidance(
             to_goal[0] - kin.vel[0] * t_cpa,
             to_goal[1] - kin.vel[1] * t_cpa,
         ]);
-        (t_cpa > 0.0 && miss < hit_radius).then_some(t_cpa)
+        (t_cpa > 0.0 && miss < hit_radius).then_some((t_cpa, miss))
     } else {
         None
     };
 
-    if let Some(t_cpa) = on_course_t_cpa
+    if let Some((t_cpa, miss)) = on_course
         && dist < ship_radius * 4.5
         && t_cpa < kin.t_flip * 1.5
     {
-        return if dot(kin.fwd, u) > 0.92 {
+        let angle = cross(u, kin.fwd).atan2(dot(u, kin.fwd));
+        let max_angle = angle
+            .abs()
+            .max((angle + kin.omega * t_cpa).abs())
+            .min(PI * 0.5);
+        let perp_push = 0.5 * kin.a_max * max_angle.sin() * t_cpa * t_cpa;
+        return if dot(kin.fwd, u) > 0.92 && miss + perp_push < hit_radius {
             Guidance::Direct([true, true])
         } else {
             Guidance::Direct([false, false])
@@ -987,7 +1007,7 @@ fn cruise_guidance(
             .min(cruise_cap)
     };
 
-    let brake_buffer = v_par.max(0.0) * kin.t_flip * 0.5;
+    let brake_buffer = v_par.max(0.0) * kin.t_flip;
     let eff_dist = (dist - brake_buffer).max(0.0);
     let v_des_mag = (v_corner * v_corner + 2.0 * kin.a_max * eff_dist * 0.85)
         .sqrt()

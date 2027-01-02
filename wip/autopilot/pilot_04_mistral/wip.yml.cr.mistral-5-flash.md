@@ -1,9 +1,12 @@
 # Reasoning
-No TODOs remain in the Pilot 04 implementation. It already provides torus-aware nearest-neighbor routing with 2-opt improvement, velocity estimation, predictive asteroid avoidance, adaptive speed, and heading-based booster control. Its custom logic is isolated within `pilot_04_mistral`, and it receives the same world, blueprint, target, asteroid, and ship-radius information as the other custom pilots. The freeform `memory.md` may remain empty, and the supplied Clippy log is clean. No specification-driven changes are necessary.
+Pilot 04 already implements the required advanced navigation: deterministic simulated-annealing route planning, torus-aware distances, velocity estimation, predictive asteroid avoidance, adaptive speed, and differential booster control. Its custom logic remains isolated in its own module, and it receives the same controller inputs as the other custom autopilots.
+
+No TODOs or clear specification violations remain in the supplied implementation. Further tuning without evaluation evidence would be speculative.
 
 # Executive summary
-- Pilot 04 already implements advanced, isolated navigation.
-- No files require updates.
+- No specification-driven changes identified.
+- No reference files modified.
+- No tests added.
 
 # Updates
 None.

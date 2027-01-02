@@ -3,7 +3,7 @@ autopilot: mistral
 test_id: '03'
 test_case: wrap_around
 max_steps: 20000
-steps: 4076
+steps: 5934
 success: true
 end_condition: all_stars_lighted
 stars_total: 2
@@ -14,11 +14,11 @@ targets:
 - - 0.05
   - 0.05
 planned_distance: 0.5924428908967299
-path_length: 12.230012231761295
+path_length: 6.228405783930072
 asteroid_contact_steps: 0
-fuel_used: 4178
-victory_duration: 4075
+fuel_used: 6015
+victory_duration: 5933
 final_center:
-- 0.9285787542661029
-- 0.05883274699250856
-elapsed_ms: 59.24575
+- 0.05665617138147355
+- 0.06806023592750232
+elapsed_ms: 77.494583

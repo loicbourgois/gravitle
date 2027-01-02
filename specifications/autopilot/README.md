@@ -65,6 +65,12 @@ eg,
 ## End condition
 each test stops after N steps or after all stars are lighted
 
+even if no booster has ever been started, we stop after N steps
+
+we want to encourage each pilot to start boosters ASAP
+
+we assume all test case require firing bossters to reach stars
+
 
 ## Constraints
 Must use the exact code from starlight

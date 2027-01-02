@@ -2,10 +2,13 @@ use super::{Asteroid, Kind, ShipBlueprint, World, particles, ship_state};
 use std::f64::consts::PI;
 
 const MAX_SPEED: f64 = 0.006;
-const LOOKAHEAD_STEPS: f64 = 16.0;
-const HEADING_TOLERANCE: f64 = 0.06;
+const LOOKAHEAD_STEPS: f64 = 20.0;
+const HEADING_TOLERANCE: f64 = 0.05;
 const THRUST_EPSILON: f64 = 0.00001;
-
+const AVOIDANCE_MARGIN: f64 = 0.03;
+const SA_ITERATIONS: usize = 5_000;
+const SA_INITIAL_TEMP: f64 = 0.02;
+const SA_SEED: u64 = 0x5EED_0404_5EED_0404;
 
 pub(super) struct Controller {
     previous_center: Option<[f64; 2]>,
@@ -38,8 +41,8 @@ impl Controller {
         if let Some(previous) = self.previous_center {
             let measured = delta(previous, state.center);
             self.velocity = [
-                self.velocity[0] * 0.5 + measured[0] * 0.5,
-                self.velocity[1] * 0.5 + measured[1] * 0.5,
+                self.velocity[0] * 0.6 + measured[0] * 0.4,
+                self.velocity[1] * 0.6 + measured[1] * 0.4,
             ];
         }
         self.previous_center = Some(state.center);
@@ -55,56 +58,55 @@ impl Controller {
             [0.0; 2]
         };
 
-        let predicted = [
-            state.center[0] + self.velocity[0] * LOOKAHEAD_STEPS,
-            state.center[1] + self.velocity[1] * LOOKAHEAD_STEPS,
-        ];
         let mut avoidance = [0.0; 2];
-        let mut avoidance_strength = 0.0_f64;
+        let mut max_strength = 0.0_f64;
+        let samples = 4;
 
-        for particle in particles(world) {
-            if particle.kind != Kind::Asteroid {
-                continue;
-            }
+        for s in 1..=samples {
+            let frac = s as f64 / samples as f64;
+            let predicted = [
+                state.center[0] + self.velocity[0] * LOOKAHEAD_STEPS * frac,
+                state.center[1] + self.velocity[1] * LOOKAHEAD_STEPS * frac,
+            ];
 
-            let offset = delta(
-                predicted,
-                [
-                    f64::from(particle.p.x),
-                    f64::from(particle.p.y),
-                ],
-            );
-            let distance = norm(offset);
-            let radius =
-                ship_radius + f64::from(particle.diameter) + 0.025;
+            for particle in particles(world) {
+                if particle.kind != Kind::Asteroid {
+                    continue;
+                }
+                let obstacle = [f64::from(particle.p.x), f64::from(particle.p.y)];
+                let offset = delta(predicted, obstacle);
+                let distance = norm(offset);
+                let radius =
+                    ship_radius + f64::from(particle.diameter) + AVOIDANCE_MARGIN;
 
-            if distance < radius {
-                let strength = (radius - distance) / radius;
-                let scale = strength / distance.max(0.01);
-                avoidance[0] -= offset[0] * scale;
-                avoidance[1] -= offset[1] * scale;
-                avoidance_strength += strength;
+                if distance < radius {
+                    let t = distance / radius;
+                    let strength = (1.0 - t) * (1.0 - t);
+                    let weight = strength * (1.0 - frac * 0.5);
+                    if distance > 1e-6 {
+                        avoidance[0] -= offset[0] / distance * weight;
+                        avoidance[1] -= offset[1] / distance * weight;
+                    }
+                    max_strength = max_strength.max(strength);
+                }
             }
         }
 
-        let avoidance_strength = avoidance_strength.min(1.0);
-        let avoidance_length = norm(avoidance);
-        let mut guide = target_direction;
-
-        if avoidance_length > f64::EPSILON {
-            let weight = 3.0 * avoidance_strength;
-            guide[0] += avoidance[0] / avoidance_length * weight;
-            guide[1] += avoidance[1] / avoidance_length * weight;
-        }
-
+        let blend = max_strength.min(0.8);
+        let mut guide = [
+            target_direction[0] * (1.0 - blend) + avoidance[0],
+            target_direction[1] * (1.0 - blend) + avoidance[1],
+        ];
         let guide_length = norm(guide);
         if guide_length > f64::EPSILON {
             guide[0] /= guide_length;
             guide[1] /= guide_length;
         }
 
-        let desired_speed = MAX_SPEED.min(target_distance * 0.12)
-            * (1.0 - 0.65 * avoidance_strength);
+        let clearance = 1.0 - max_strength.min(1.0);
+        let distance_factor = (target_distance / 0.1).min(1.0);
+        let desired_speed =
+            MAX_SPEED * clearance * (0.3 + 0.7 * distance_factor);
         let desired_velocity = [
             guide[0] * desired_speed,
             guide[1] * desired_speed,
@@ -127,18 +129,10 @@ impl Controller {
         };
         let error = wrap_angle(desired_heading - state.heading);
 
-        let turning_booster = if error > HEADING_TOLERANCE {
-            Some(0)
+        if error > HEADING_TOLERANCE {
+            [true, false]
         } else if error < -HEADING_TOLERANCE {
-            Some(1)
-        } else {
-            None
-        };
-
-        if let Some(index) = turning_booster {
-            let mut command = [false; 2];
-            command[index] = true;
-            command
+            [false, true]
         } else if acceleration_length > THRUST_EPSILON {
             [true, true]
         } else {
@@ -147,76 +141,80 @@ impl Controller {
     }
 }
 
-
 pub(super) fn shortest_route(
     start: [f64; 2],
     stars: &[[f64; 2]],
 ) -> (f64, Vec<usize>) {
+    if stars.is_empty() {
+        return (0.0, Vec::new());
+    }
+    if stars.len() == 1 {
+        return (distance(start, stars[0]), vec![0]);
+    }
+
+    let mut rng = Lcg::new(SA_SEED);
+    let route = nearest_neighbor(start, stars);
+    let mut best_route = route.clone();
+    let mut best_dist = route_distance(start, stars, &route);
+    let mut curr_route = route;
+    let mut curr_dist = best_dist;
+
+    for iter in 0..SA_ITERATIONS {
+        let progress = iter as f64 / SA_ITERATIONS as f64;
+        let temp = (SA_INITIAL_TEMP * (1.0 - progress)).max(0.0001);
+
+        let proposed = if rng.next_u32().is_multiple_of(2) {
+            let i = (rng.next_u32() as usize) % curr_route.len();
+            let j = (rng.next_u32() as usize) % curr_route.len();
+            let (lo, hi) = if i < j { (i, j) } else { (j, i) };
+            let mut p = curr_route.clone();
+            p[lo..=hi].reverse();
+            p
+        } else {
+            let i = (rng.next_u32() as usize) % curr_route.len();
+            let j = (rng.next_u32() as usize) % curr_route.len();
+            let mut p = curr_route.clone();
+            p.swap(i, j);
+            p
+        };
+
+        let proposed_dist = route_distance(start, stars, &proposed);
+        let delta = proposed_dist - curr_dist;
+
+        if delta < 0.0 || rng.next_f64() < (-delta / temp).exp() {
+            curr_route = proposed;
+            curr_dist = proposed_dist;
+            if curr_dist < best_dist {
+                best_dist = curr_dist;
+                best_route.clone_from(&curr_route);
+            }
+        }
+    }
+
+    (best_dist, best_route)
+}
+
+fn nearest_neighbor(start: [f64; 2], stars: &[[f64; 2]]) -> Vec<usize> {
     let mut remaining: Vec<usize> = (0..stars.len()).collect();
-    let mut route = Vec::with_capacity(remaining.len());
+    let mut route = Vec::with_capacity(stars.len());
     let mut position = start;
 
     while !remaining.is_empty() {
-        let mut best = 0;
-        let mut best_distance = f64::INFINITY;
-
-        for (remaining_index, &star_index) in remaining.iter().enumerate() {
-            let candidate = distance(position, stars[star_index]);
-            if candidate < best_distance {
-                best = remaining_index;
-                best_distance = candidate;
+        let mut best_idx = 0;
+        let mut best_dist = f64::INFINITY;
+        for (i, &star_idx) in remaining.iter().enumerate() {
+            let d = distance(position, stars[star_idx]);
+            if d < best_dist {
+                best_dist = d;
+                best_idx = i;
             }
         }
-
-        let star_index = remaining.remove(best);
-        route.push(star_index);
-        position = stars[star_index];
+        let star_idx = remaining.remove(best_idx);
+        route.push(star_idx);
+        position = stars[star_idx];
     }
 
-    improve_route(start, stars, &mut route);
-    let planned_distance = route_distance(start, stars, &route);
-    (planned_distance, route)
-}
-
-fn improve_route(
-    start: [f64; 2],
-    stars: &[[f64; 2]],
-    route: &mut [usize],
-) {
-    if route.len() < 3 {
-        return;
-    }
-
-    loop {
-        let mut improved = false;
-
-        for i in 0..route.len() - 1 {
-            for j in i + 1..route.len() {
-                let before = if i == 0 {
-                    start
-                } else {
-                    stars[route[i - 1]]
-                };
-                let first = stars[route[i]];
-                let last = stars[route[j]];
-                let after = route.get(j + 1).map(|&index| stars[index]);
-
-                let old_distance = distance(before, first)
-                    + after.map_or(0.0, |next| distance(last, next));
-                let new_distance = distance(before, last)
-                    + after.map_or(0.0, |next| distance(first, next));
-
-                if new_distance + 1e-12 < old_distance {
-                    route[i..=j].reverse();
-                    improved = true;
-                }
-            }
-        }
-
-        if !improved {
-            return;
-        }
-    }
+    route
 }
 
 fn route_distance(
@@ -226,12 +224,10 @@ fn route_distance(
 ) -> f64 {
     let mut total = 0.0;
     let mut position = start;
-
     for &index in route {
         total += distance(position, stars[index]);
         position = stars[index];
     }
-
     total
 }
 
@@ -256,4 +252,28 @@ fn wrap_coordinate(value: f64) -> f64 {
 
 fn wrap_angle(value: f64) -> f64 {
     (value + PI).rem_euclid(2.0 * PI) - PI
+}
+
+struct Lcg(u64);
+
+impl Lcg {
+    fn new(seed: u64) -> Self {
+        Self(seed | 1)
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        self.0
+    }
+
+    fn next_u32(&mut self) -> u32 {
+        (self.next_u64() >> 32) as u32
+    }
+
+    fn next_f64(&mut self) -> f64 {
+        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
+    }
 }

@@ -12,11 +12,11 @@ targets:
 - - 0.5
   - 0.75
 planned_distance: 0.4999999980131785
-path_length: 0.4725425225491063
+path_length: 0.4721258516313014
 asteroid_contact_steps: 0
-fuel_used: 544
+fuel_used: 543
 victory_duration: 271
 final_center:
-- 0.5012740055720012
-- 0.7225406924883524
-elapsed_ms: 3.517375
+- 0.5009771684805551
+- 0.7221247315406801
+elapsed_ms: 42.09225

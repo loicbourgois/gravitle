@@ -9,11 +9,11 @@ Physics uses the unchanged Starlight Rust modules. YAML cases configure the ship
 - Naive: binary heading-error steering.
 - PID: proportional, integral, and derivative heading control with binary pulse modulation.
 - Advanced: toroidal visibility graph and receding-horizon beam search over binary thrust sequences. Predictions use the unchanged engine, prioritizing star lighting while penalizing collisions, velocity error, and rotation.
-- Mistral: single-start nearest-neighbor routing refined with 2-opt, predictive velocity steering, and asteroid avoidance.
+- Mistral: single-start nearest-neighbor routing refined with seeded simulated annealing, predictive velocity steering, and asteroid avoidance.
 - GPT: multi-start nearest-neighbor routing refined with 2-opt, followed by receding-horizon beam search using the unchanged engine. Predictions prioritize target lighting and score estimated travel time, lateral velocity, heading, obstacle clearance, and contacts.
 - Gemini: Held–Karp routing for up to 12 stars and nearest-neighbor routing refined with 2-opt for larger cases, followed by toroidal clearance-grid A* navigation, kinematic attitude control, and predictive collision avoidance.
 
-Each pilot independently selects an open star visit order using toroidal center-to-center distance. Naive, PID, and Advanced search for the minimum-distance order exhaustively; Mistral and GPT use heuristic orders refined with 2-opt; Gemini uses Held–Karp through 12 stars and nearest-neighbor plus 2-opt above that. Naive, PID, and Advanced compute obstacle-clearance waypoints; Mistral avoids asteroids around a predicted ship position; GPT evaluates clearance and contacts during prediction; Gemini combines clearance-grid A* waypoints with kinematic steering and predictive avoidance.
+Each pilot independently selects an open star visit order using toroidal center-to-center distance. Naive, PID, and Advanced search for the minimum-distance order exhaustively; Mistral refines a nearest-neighbor route with simulated annealing; GPT uses multi-start nearest-neighbor routes refined with 2-opt; Gemini uses Held–Karp through 12 stars and nearest-neighbor plus 2-opt above that. Naive, PID, and Advanced compute obstacle-clearance waypoints; Mistral avoids asteroids around a predicted ship position; GPT evaluates clearance and contacts during prediction; Gemini combines clearance-grid A* waypoints with kinematic steering and predictive avoidance.
 
 ## Measurements
 

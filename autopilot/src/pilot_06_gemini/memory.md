@@ -13,3 +13,10 @@
   - `astar` stores `g` in `QueueNode` and skips stale heap entries.
   - `avoidance_vector` gates its final-star skip on `star_t_cpa > 0.0 && star_t_cpa < t_cpa` in addition to `star_dist + ship_radius * 0.5 < obs_dist - radius`, and removes the redundant `obs_dist / speed * 1.5` check.
   - `QueueNode` aligns `PartialEq` with `Ord` and breaks `f`-ties toward larger `g`.
+  - `attitude_command` drops `|| kin.omega.abs() < omega_deadband` from the `e.abs() < 0.12` fast-thrust guard so `align_deadband` is respected instead of thrusting with zero torque when stopped off-target.
+  - `avoidance_vector` gates its final-star bypass on `star_miss < ship_radius * 0.8 + 0.005` so missing the star doesn't suppress avoidance of an asteroid behind it.
+  - `final_guidance` terminal dash checks `miss + 0.5 * kin.a_max * cross(u, kin.fwd).abs() * t_cpa * t_cpa < hit_radius` before firing `[true, true]` to prevent misaligned thrust from pushing the ship off-target.
+  - `avoidance_vector` matches `final_guidance` hit radius (`ship_radius * 0.6 + 0.005`) so asteroid avoidance is never suppressed when the ship is not considered on-course to hit the star.
+  - `cruise_guidance` uses full `kin.t_flip` for `brake_buffer` (`v_par.max(0.0) * kin.t_flip`) to account for a 180° flip before decelerating into sharp corners.
+  - `final_guidance` terminal dash bounds `perp_push` with `angle.abs().max((angle + kin.omega * t_cpa).abs()).min(PI * 0.5)` so rotation during `t_cpa` prevents off-target thrust.
+  - `segment_point_clearance` evaluates all 9 periodic torus offsets around `torus_vec(a, p)` instead of anchoring on the segment midpoint, avoiding 2D wrap-around overestimation.

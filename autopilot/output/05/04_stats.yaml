@@ -3,7 +3,7 @@ autopilot: mistral
 test_id: '05'
 test_case: collision_avoidance
 max_steps: 20000
-steps: 12966
+steps: 1474
 success: true
 end_condition: all_stars_lighted
 stars_total: 2
@@ -14,11 +14,11 @@ targets:
 - - 0.3
   - 0.6
 planned_distance: 0.5061552807990081
-path_length: 13.516590987275249
-asteroid_contact_steps: 1389
-fuel_used: 13187
-victory_duration: 12965
+path_length: 1.5260544694710596
+asteroid_contact_steps: 85
+fuel_used: 1492
+victory_duration: 1473
 final_center:
-- 0.3304191589355469
-- 0.5774900476137799
-elapsed_ms: 110.306292
+- 0.3433146019776662
+- 0.5956966956456504
+elapsed_ms: 19.283

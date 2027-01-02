@@ -3,6 +3,7 @@ models:
   - openrouter/mistral/mistralai/mistral-large-4-0/high
 ignore:
   refactor: true
+  flag: true
 references:
   # Base
   - file://./../../../../gravitle/specifications/autopilot/README.md

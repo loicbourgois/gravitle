@@ -1,50 +1,22 @@
 # Reasoning
 
-Checked `file://./../../../../gravitle/specifications/autopilot/pilot_06_gemini.md` against the supplied `README.md` and Rust harness (`autopilot.rs`, `controller.rs`, `ship.rs`, `evaluate.rs`, `world.rs`).
+Checked `file://./../../../../gravitle/specifications/autopilot/pilot_06_gemini.md` against `file://./../../../../gravitle/specifications/autopilot/README.md`, `file://./../../../../gravitle/autopilot/src/autopilot.rs`, `file://./../../../../gravitle/autopilot/src/controller.rs`, `file://./../../../../gravitle/autopilot/src/ship.rs`, `file://./../../../../gravitle/autopilot/src/evaluate.rs`, and `file://./../../../../gravitle/front/starlight/engine/src/world.rs`.
 
-- No direct contradiction was found between `pilot_06_gemini.md` and `README.md`.
-- In `controller.rs`, `Autopilot::Gemini` (`pilot_06_gemini`) receives the same inputs as the other custom engines (`Mistral` and `Gpt`) in both `plan_route` and `command`, matching the fair-comparison rule in `README.md`.
-- One concrete inconsistency exists between `README.md` and `evaluate.rs` for the per-run stats YAML filename (affecting `pilot_06` as `06.yaml` instead of `06_{kind}.yaml`).
-- `pilot_06_gemini` source code and `memory.md` were not supplied, so internal implementation details could not be checked for contradictions.
+No concrete contradictions or mutually incompatible requirements were found among the supplied specifications and references:
+- `autopilot.rs` and `controller.rs` register `pilot_06_gemini` as id `"06"` / name `"gemini"`, matching `README.md` and `pilot_06_gemini.md`.
+- `controller.rs` provides the exact same inputs to all custom-engine pilots (`Mistral`, `Gpt`, `Gemini`) in both `plan_route(start, stars)` and `command(world, blueprint, target, asteroids, ship_radius)`, matching the fairness requirement in `README.md`.
+- `evaluate.rs` and `world.rs` match `README.md` on stop conditions (`max_steps` or all stars lighted), fuel/booster activation semantics, runtime ship loading from `blueprint/ship.txt`, output naming, and starlight ship snapshots.
+- `pilot_06_gemini.md` specifies high-level navigation goals and a freeform `memory.md` notes file, which do not conflict with `README.md` or the supplied Rust interfaces.
+
+(Note: `pilot_06_gemini` implementation code and `memory.md` were not supplied; this assessment covers only the supplied specifications and references.)
 
 # Executive summary
 
-One concrete inconsistency requires review: the YAML stats output filename in `evaluate.rs` omits the `_{kind}` segment required by `README.md`.
+None.
 
 # Updates
 
-## Output YAML filename omits `_{kind}`
-
-```sh
-# file://./../../../../gravitle/specifications/autopilot/README.md
-# Output
-4 files per autopilot x test case
-- yaml file with stats
-...
-naming: output/{test_id}/{autopilot_id}_{kind}.{extension}
-eg: output/01/01_booster.png
-eg: output/01/01_ship_simple.png
-eg: output/01/01_ship_full.png
-
-# file://./../../../../gravitle/autopilot/src/evaluate.rs
-# evaluate
-    let directory = output.join(&case.id);
-    fs::create_dir_all(&directory)?;
-    fs::write(
-        directory.join(format!("{}.yaml", autopilot.id())),
-        serde_yaml::to_string(&stats)?,
-    )?;
-
-# Reason
-README.md specifies that all per-run output files follow
-output/{test_id}/{autopilot_id}_{kind}.{extension}, while evaluate.rs writes
-the stats YAML as output/{test_id}/{autopilot_id}.yaml (e.g. output/01/06.yaml)
-without a _{kind} suffix.
-
-# Clarification
-Should the stats YAML file include a _{kind} suffix (and if so, which value)?
-Or should README.md be updated to exempt the YAML stats file from _{kind}?
-```
+None.
 
 # Status
-REVIEW
+OK
