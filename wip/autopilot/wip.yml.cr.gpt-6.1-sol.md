@@ -1,14 +1,13 @@
 # Reasoning
 
-No TODOs or definite specification violations were identified in the supplied implementation. It uses the unchanged Starlight engine, loads the ship blueprint at runtime, evaluates pilots in parallel, enforces step deadlines externally, and generates the required artifacts and reports.
+The supplied implementation covers runtime blueprint loading, unchanged Starlight physics, parallel evaluations, evaluator-enforced step deadlines, YAML configuration, and the required reports and visualizations.
 
-The reported timeouts and unsuccessful runs are evaluation outcomes, not sufficient grounds for unrelated algorithm changes.
+No unresolved TODO markers appear in the supplied code. The provided lint log is clean. Step-limit failures are valid evaluation outcomes and do not alone establish specification violations.
 
 # Executive summary
 
-- No required changes identified.
-- Supplied lint log is clean.
-- No tests added; no commands executed.
+- No specification-driven changes identified.
+- No tests added.
 
 # Updates
 

@@ -2,9 +2,9 @@ autopilot_id: '02'
 autopilot: pid
 test_id: '01'
 test_case: straight_line
-max_steps: 2000
-steps: 282
-aborted_steps: 7
+max_steps: 4000
+steps: 278
+aborted_steps: 8
 success: true
 end_condition: all_stars_lighted
 stars_total: 1
@@ -13,11 +13,11 @@ targets:
 - - 0.5
   - 0.75
 planned_distance: 0.4999999980131785
-path_length: 0.4723188143192356
+path_length: 0.4742275039585368
 asteroid_contact_steps: 0
-fuel_used: 535
-victory_duration: 280
+fuel_used: 531
+victory_duration: 275
 final_center:
-- 0.4956894059975942
-- 0.7222978274027505
-elapsed_ms: 214.539792
+- 0.5006430645783743
+- 0.7242269754409788
+elapsed_ms: 241.69891700000002

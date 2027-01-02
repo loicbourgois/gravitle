@@ -8,19 +8,12 @@ The YML and TSV summaries contain one high-level record per case/pilot, includin
 
 - Naive: binary heading-error steering.
 - PID: proportional, integral, and derivative heading control with binary pulse modulation.
-- Advanced: toroidal visibility graph and receding-horizon beam search over binary thrust sequences. Predictions use the unchanged engine, prioritizing star lighting while penalizing collisions, velocity error, and rotation.
+- Advanced: exhaustive toroidal open-tour routing, cached visibility-graph waypoints, intercept guidance, stopping-angle attitude control, and kinematic rollouts for asteroid avoidance. Evaluation uses the unchanged Starlight engine; this pilot’s predictions approximate rigid-body motion.
 - Mistral: Held–Karp routing for up to 13 stars; nearest-neighbor initialization refined with seeded simulated annealing and 2-opt for larger cases; predictive velocity steering and asteroid avoidance.
-- GPT: multi-start nearest-neighbor routing refined with 2-opt, followed by receding-horizon beam search using the unchanged engine. Predictions prioritize target lighting and score estimated travel time, lateral velocity, heading, obstacle clearance, and contacts.
+- GPT: multi-start nearest-neighbor routing refined with 2-opt, followed by four-step rollouts of all four booster combinations using the unchanged Starlight engine. Predictions prioritize target lighting and score estimated travel time, lateral velocity, heading, obstacle clearance, and contacts.
 - Gemini: Held–Karp routing for up to 12 stars and nearest-neighbor routing refined with 2-opt for larger cases, followed by toroidal clearance-grid A* navigation, kinematic attitude control, and predictive collision avoidance.
 
 Routing runs inside the first timed simulation step, never before startup.
-
-Advanced holds each selected command for eight steps. During those steps,
-it searches from the engine-predicted state at the next control boundary.
-Each call advances at most 256 rollout steps, plus an eight-step lead-in
-when starting a search. Initial steering fires boosters while the first
-search runs. Target changes and asteroid contacts invalidate pending
-searches. The evaluator still enforces the wall-clock limit.
 
 Workers acknowledge readiness before the step response budget begins. This handshake performs no blueprint loading, controller construction, or planning. The evaluator then enforces `ms_per_step` as a wall-clock response budget covering request preparation, worker communication, blueprint loading, controller construction, planning, and command computation. On timeout, it kills and reaps the worker, disables both boosters for that step, and continues simulation. Before the next timed request, it starts a fresh worker while retaining any previously accepted route. Late commands are never applied.
 
@@ -75,299 +68,359 @@ Star bars are empty when the case contains no stars; raw counts remain visible.
 ## Case 01: straight_line — pilot 01 (naive)
 
 - Result: success; stars: 1/1.
-- Steps: 279/2000; fuel: 540 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 9/279 (3.23%).
-- Distance: planned 0.500; traveled 0.474.
+- Steps: 275/4000; fuel: 536 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 7/275 (2.55%).
+- Distance: planned 0.500; traveled 0.473.
 - Asteroid contact steps: 0.
-- Simulation runtime: 227.74 ms.
+- Simulation runtime: 241.88 ms.
 - Artifacts: [YAML](01/01_stats.yaml), [path](01/01_ship_simple.png), [boosters](01/01_booster.png), [full ship](01/01_ship_full.png).
 
 ## Case 02: turning — pilot 01 (naive)
 
 - Result: success; stars: 2/2.
-- Steps: 768/2000; fuel: 715 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 76/768 (9.90%).
-- Distance: planned 1.059; traveled 1.652.
+- Steps: 2670/4000; fuel: 2651 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 131/2670 (4.91%).
+- Distance: planned 1.059; traveled 8.792.
 - Asteroid contact steps: 0.
-- Simulation runtime: 892.48 ms.
+- Simulation runtime: 2086.56 ms.
 - Artifacts: [YAML](02/01_stats.yaml), [path](02/01_ship_simple.png), [boosters](02/01_booster.png), [full ship](02/01_ship_full.png).
 
 ## Case 03: wrap_around — pilot 01 (naive)
 
-- Result: step limit; stars: 1/2.
-- Steps: 2000/2000; fuel: 1952 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 92/2000 (4.60%).
-- Distance: planned 0.592; traveled 2.178.
+- Result: success; stars: 2/2.
+- Steps: 1209/4000; fuel: 1126 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 114/1209 (9.43%).
+- Distance: planned 0.592; traveled 2.039.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1271.57 ms.
+- Simulation runtime: 1498.23 ms.
 - Artifacts: [YAML](03/01_stats.yaml), [path](03/01_ship_simple.png), [boosters](03/01_booster.png), [full ship](03/01_ship_full.png).
 
 ## Case 04: path_optimization — pilot 01 (naive)
 
-- Result: step limit; stars: 1/4.
-- Steps: 2000/2000; fuel: 1962 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 91/2000 (4.55%).
-- Distance: planned 0.576; traveled 1.583.
+- Result: step limit; stars: 3/4.
+- Steps: 4000/4000; fuel: 3970 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 138/4000 (3.45%).
+- Distance: planned 0.576; traveled 5.271.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1280.51 ms.
+- Simulation runtime: 2365.88 ms.
 - Artifacts: [YAML](04/01_stats.yaml), [path](04/01_ship_simple.png), [boosters](04/01_booster.png), [full ship](04/01_ship_full.png).
 
 ## Case 05: collision_avoidance — pilot 01 (naive)
 
-- Result: step limit; stars: 1/2.
-- Steps: 2000/2000; fuel: 1957 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 92/2000 (4.60%).
-- Distance: planned 0.506; traveled 1.624.
-- Asteroid contact steps: 201.
-- Simulation runtime: 1282.60 ms.
+- Result: success; stars: 2/2.
+- Steps: 1716/4000; fuel: 1637 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 124/1716 (7.23%).
+- Distance: planned 0.506; traveled 1.468.
+- Asteroid contact steps: 314.
+- Simulation runtime: 1814.61 ms.
 - Artifacts: [YAML](05/01_stats.yaml), [path](05/01_ship_simple.png), [boosters](05/01_booster.png), [full ship](05/01_ship_full.png).
+
+## Case 06: multi — pilot 01 (naive)
+
+- Result: step limit; stars: 1/3.
+- Steps: 4000/4000; fuel: 4086 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 131/4000 (3.27%).
+- Distance: planned 1.061; traveled 5.684.
+- Asteroid contact steps: 313.
+- Simulation runtime: 2406.16 ms.
+- Artifacts: [YAML](06/01_stats.yaml), [path](06/01_ship_simple.png), [boosters](06/01_booster.png), [full ship](06/01_ship_full.png).
 
 ## Case 01: straight_line — pilot 02 (pid)
 
 - Result: success; stars: 1/1.
-- Steps: 282/2000; fuel: 535 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 7/282 (2.48%).
-- Distance: planned 0.500; traveled 0.472.
+- Steps: 278/4000; fuel: 531 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 8/278 (2.88%).
+- Distance: planned 0.500; traveled 0.474.
 - Asteroid contact steps: 0.
-- Simulation runtime: 214.54 ms.
+- Simulation runtime: 241.70 ms.
 - Artifacts: [YAML](01/02_stats.yaml), [path](01/02_ship_simple.png), [boosters](01/02_booster.png), [full ship](01/02_ship_full.png).
 
 ## Case 02: turning — pilot 02 (pid)
 
-- Result: step limit; stars: 0/2.
-- Steps: 2000/2000; fuel: 2928 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 90/2000 (4.50%).
-- Distance: planned 1.059; traveled 4.583.
+- Result: success; stars: 2/2.
+- Steps: 1841/4000; fuel: 2560 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 128/1841 (6.95%).
+- Distance: planned 1.059; traveled 4.129.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1278.52 ms.
+- Simulation runtime: 1853.19 ms.
 - Artifacts: [YAML](02/02_stats.yaml), [path](02/02_ship_simple.png), [boosters](02/02_booster.png), [full ship](02/02_ship_full.png).
 
 ## Case 03: wrap_around — pilot 02 (pid)
 
-- Result: step limit; stars: 0/2.
-- Steps: 2000/2000; fuel: 2865 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 90/2000 (4.50%).
-- Distance: planned 0.592; traveled 4.209.
+- Result: success; stars: 2/2.
+- Steps: 3235/4000; fuel: 4315 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 135/3235 (4.17%).
+- Distance: planned 0.592; traveled 7.451.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1278.85 ms.
+- Simulation runtime: 2195.20 ms.
 - Artifacts: [YAML](03/02_stats.yaml), [path](03/02_ship_simple.png), [boosters](03/02_booster.png), [full ship](03/02_ship_full.png).
 
 ## Case 04: path_optimization — pilot 02 (pid)
 
 - Result: step limit; stars: 3/4.
-- Steps: 2000/2000; fuel: 2828 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 88/2000 (4.40%).
-- Distance: planned 0.576; traveled 3.842.
+- Steps: 4000/4000; fuel: 5437 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 134/4000 (3.35%).
+- Distance: planned 0.576; traveled 9.343.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1302.18 ms.
+- Simulation runtime: 2381.71 ms.
 - Artifacts: [YAML](04/02_stats.yaml), [path](04/02_ship_simple.png), [boosters](04/02_booster.png), [full ship](04/02_ship_full.png).
 
 ## Case 05: collision_avoidance — pilot 02 (pid)
 
 - Result: step limit; stars: 0/2.
-- Steps: 2000/2000; fuel: 2816 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 91/2000 (4.55%).
-- Distance: planned 0.506; traveled 2.000.
-- Asteroid contact steps: 548.
-- Simulation runtime: 1290.31 ms.
+- Steps: 4000/4000; fuel: 5934 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 137/4000 (3.42%).
+- Distance: planned 0.506; traveled 6.133.
+- Asteroid contact steps: 486.
+- Simulation runtime: 2379.84 ms.
 - Artifacts: [YAML](05/02_stats.yaml), [path](05/02_ship_simple.png), [boosters](05/02_booster.png), [full ship](05/02_ship_full.png).
+
+## Case 06: multi — pilot 02 (pid)
+
+- Result: step limit; stars: 0/3.
+- Steps: 4000/4000; fuel: 5626 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 136/4000 (3.40%).
+- Distance: planned 1.061; traveled 7.012.
+- Asteroid contact steps: 405.
+- Simulation runtime: 2421.74 ms.
+- Artifacts: [YAML](06/02_stats.yaml), [path](06/02_ship_simple.png), [boosters](06/02_booster.png), [full ship](06/02_ship_full.png).
 
 ## Case 01: straight_line — pilot 03 (advanced)
 
 - Result: success; stars: 1/1.
-- Steps: 278/2000; fuel: 536 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 10/278 (3.60%).
-- Distance: planned 0.500; traveled 0.472.
+- Steps: 276/4000; fuel: 532 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 10/276 (3.62%).
+- Distance: planned 0.500; traveled 0.473.
 - Asteroid contact steps: 0.
-- Simulation runtime: 229.44 ms.
+- Simulation runtime: 311.45 ms.
 - Artifacts: [YAML](01/03_stats.yaml), [path](01/03_ship_simple.png), [boosters](01/03_booster.png), [full ship](01/03_ship_full.png).
 
 ## Case 02: turning — pilot 03 (advanced)
 
 - Result: success; stars: 2/2.
-- Steps: 1150/2000; fuel: 1586 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 79/1150 (6.87%).
-- Distance: planned 1.059; traveled 4.506.
+- Steps: 1074/4000; fuel: 1550 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 98/1074 (9.12%).
+- Distance: planned 1.059; traveled 4.483.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1035.86 ms.
+- Simulation runtime: 1467.92 ms.
 - Artifacts: [YAML](02/03_stats.yaml), [path](02/03_ship_simple.png), [boosters](02/03_booster.png), [full ship](02/03_ship_full.png).
 
 ## Case 03: wrap_around — pilot 03 (advanced)
 
 - Result: success; stars: 2/2.
-- Steps: 736/2000; fuel: 1124 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 78/736 (10.60%).
-- Distance: planned 0.592; traveled 2.039.
+- Steps: 729/4000; fuel: 1159 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 50/729 (6.86%).
+- Distance: planned 0.592; traveled 2.040.
 - Asteroid contact steps: 0.
-- Simulation runtime: 878.96 ms.
+- Simulation runtime: 831.42 ms.
 - Artifacts: [YAML](03/03_stats.yaml), [path](03/03_ship_simple.png), [boosters](03/03_booster.png), [full ship](03/03_ship_full.png).
 
 ## Case 04: path_optimization — pilot 03 (advanced)
 
 - Result: success; stars: 4/4.
-- Steps: 902/2000; fuel: 1207 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 84/902 (9.31%).
-- Distance: planned 0.576; traveled 2.092.
+- Steps: 1008/4000; fuel: 1542 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 104/1008 (10.32%).
+- Distance: planned 0.576; traveled 1.925.
 - Asteroid contact steps: 0.
-- Simulation runtime: 959.10 ms.
+- Simulation runtime: 1450.02 ms.
 - Artifacts: [YAML](04/03_stats.yaml), [path](04/03_ship_simple.png), [boosters](04/03_booster.png), [full ship](04/03_ship_full.png).
 
 ## Case 05: collision_avoidance — pilot 03 (advanced)
 
 - Result: success; stars: 2/2.
-- Steps: 1302/2000; fuel: 1610 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 106/1302 (8.14%).
-- Distance: planned 0.506; traveled 1.016.
-- Asteroid contact steps: 234.
-- Simulation runtime: 1214.04 ms.
+- Steps: 1067/4000; fuel: 1296 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 134/1067 (12.56%).
+- Distance: planned 0.506; traveled 0.744.
+- Asteroid contact steps: 180.
+- Simulation runtime: 1682.84 ms.
 - Artifacts: [YAML](05/03_stats.yaml), [path](05/03_ship_simple.png), [boosters](05/03_booster.png), [full ship](05/03_ship_full.png).
+
+## Case 06: multi — pilot 03 (advanced)
+
+- Result: success; stars: 3/3.
+- Steps: 2314/4000; fuel: 2648 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 157/2314 (6.78%).
+- Distance: planned 1.061; traveled 4.275.
+- Asteroid contact steps: 35.
+- Simulation runtime: 2172.53 ms.
+- Artifacts: [YAML](06/03_stats.yaml), [path](06/03_ship_simple.png), [boosters](06/03_booster.png), [full ship](06/03_ship_full.png).
 
 ## Case 01: straight_line — pilot 04 (mistral)
 
 - Result: success; stars: 1/1.
-- Steps: 278/2000; fuel: 538 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 7/278 (2.52%).
-- Distance: planned 0.500; traveled 0.472.
+- Steps: 277/4000; fuel: 518 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 12/277 (4.33%).
+- Distance: planned 0.500; traveled 0.474.
 - Asteroid contact steps: 0.
-- Simulation runtime: 213.01 ms.
+- Simulation runtime: 290.80 ms.
 - Artifacts: [YAML](01/04_stats.yaml), [path](01/04_ship_simple.png), [boosters](01/04_booster.png), [full ship](01/04_ship_full.png).
 
 ## Case 02: turning — pilot 04 (mistral)
 
-- Result: step limit; stars: 1/2.
-- Steps: 2000/2000; fuel: 2357 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 87/2000 (4.35%).
-- Distance: planned 1.059; traveled 7.612.
+- Result: success; stars: 2/2.
+- Steps: 2660/4000; fuel: 2573 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 136/2660 (5.11%).
+- Distance: planned 1.059; traveled 8.807.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1296.71 ms.
+- Simulation runtime: 2055.21 ms.
 - Artifacts: [YAML](02/04_stats.yaml), [path](02/04_ship_simple.png), [boosters](02/04_booster.png), [full ship](02/04_ship_full.png).
 
 ## Case 03: wrap_around — pilot 04 (mistral)
 
 - Result: step limit; stars: 1/2.
-- Steps: 2000/2000; fuel: 2138 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 89/2000 (4.45%).
-- Distance: planned 0.592; traveled 1.782.
+- Steps: 4000/4000; fuel: 3935 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 138/4000 (3.45%).
+- Distance: planned 0.592; traveled 7.957.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1284.02 ms.
+- Simulation runtime: 2375.69 ms.
 - Artifacts: [YAML](03/04_stats.yaml), [path](03/04_ship_simple.png), [boosters](03/04_booster.png), [full ship](03/04_ship_full.png).
 
 ## Case 04: path_optimization — pilot 04 (mistral)
 
-- Result: step limit; stars: 1/4.
-- Steps: 2000/2000; fuel: 2092 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 85/2000 (4.25%).
-- Distance: planned 0.576; traveled 1.397.
+- Result: success; stars: 4/4.
+- Steps: 3746/4000; fuel: 3718 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 128/3746 (3.42%).
+- Distance: planned 0.576; traveled 3.990.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1261.35 ms.
+- Simulation runtime: 2342.49 ms.
 - Artifacts: [YAML](04/04_stats.yaml), [path](04/04_ship_simple.png), [boosters](04/04_booster.png), [full ship](04/04_ship_full.png).
 
 ## Case 05: collision_avoidance — pilot 04 (mistral)
 
 - Result: step limit; stars: 1/2.
-- Steps: 2000/2000; fuel: 2204 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 86/2000 (4.30%).
-- Distance: planned 0.506; traveled 2.884.
-- Asteroid contact steps: 111.
-- Simulation runtime: 1282.69 ms.
+- Steps: 4000/4000; fuel: 3995 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 129/4000 (3.23%).
+- Distance: planned 0.506; traveled 5.753.
+- Asteroid contact steps: 349.
+- Simulation runtime: 2397.63 ms.
 - Artifacts: [YAML](05/04_stats.yaml), [path](05/04_ship_simple.png), [boosters](05/04_booster.png), [full ship](05/04_ship_full.png).
+
+## Case 06: multi — pilot 04 (mistral)
+
+- Result: step limit; stars: 2/3.
+- Steps: 4000/4000; fuel: 3929 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 134/4000 (3.35%).
+- Distance: planned 1.061; traveled 4.860.
+- Asteroid contact steps: 443.
+- Simulation runtime: 2429.94 ms.
+- Artifacts: [YAML](06/04_stats.yaml), [path](06/04_ship_simple.png), [boosters](06/04_booster.png), [full ship](06/04_ship_full.png).
 
 ## Case 01: straight_line — pilot 05 (gpt)
 
-- Result: success; stars: 1/1.
-- Steps: 448/2000; fuel: 392 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 194/448 (43.30%).
-- Distance: planned 0.500; traveled 0.472.
+- Result: step limit; stars: 0/1.
+- Steps: 4000/4000; fuel: 0 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 179/4000 (4.47%).
+- Distance: planned 0.500; traveled 0.000.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1253.65 ms.
+- Simulation runtime: 2558.25 ms.
 - Artifacts: [YAML](01/05_stats.yaml), [path](01/05_ship_simple.png), [boosters](01/05_booster.png), [full ship](01/05_ship_full.png).
 
 ## Case 02: turning — pilot 05 (gpt)
 
-- Result: success; stars: 2/2.
-- Steps: 1307/2000; fuel: 1551 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 235/1307 (17.98%).
-- Distance: planned 1.059; traveled 2.129.
+- Result: step limit; stars: 1/2.
+- Steps: 4000/4000; fuel: 3268 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 185/4000 (4.62%).
+- Distance: planned 1.059; traveled 21.331.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1633.95 ms.
+- Simulation runtime: 2659.29 ms.
 - Artifacts: [YAML](02/05_stats.yaml), [path](02/05_ship_simple.png), [boosters](02/05_booster.png), [full ship](02/05_ship_full.png).
 
 ## Case 03: wrap_around — pilot 05 (gpt)
 
-- Result: success; stars: 2/2.
-- Steps: 1470/2000; fuel: 1493 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 251/1470 (17.07%).
-- Distance: planned 0.592; traveled 2.490.
+- Result: step limit; stars: 0/2.
+- Steps: 4000/4000; fuel: 2864 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 211/4000 (5.28%).
+- Distance: planned 0.592; traveled 17.962.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1662.72 ms.
+- Simulation runtime: 2729.50 ms.
 - Artifacts: [YAML](03/05_stats.yaml), [path](03/05_ship_simple.png), [boosters](03/05_booster.png), [full ship](03/05_ship_full.png).
 
 ## Case 04: path_optimization — pilot 05 (gpt)
 
-- Result: success; stars: 4/4.
-- Steps: 1858/2000; fuel: 1945 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 266/1858 (14.32%).
-- Distance: planned 0.576; traveled 2.740.
+- Result: step limit; stars: 3/4.
+- Steps: 4000/4000; fuel: 3372 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 215/4000 (5.38%).
+- Distance: planned 0.576; traveled 19.147.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1826.04 ms.
+- Simulation runtime: 2742.77 ms.
 - Artifacts: [YAML](04/05_stats.yaml), [path](04/05_ship_simple.png), [boosters](04/05_booster.png), [full ship](04/05_ship_full.png).
 
 ## Case 05: collision_avoidance — pilot 05 (gpt)
 
 - Result: step limit; stars: 1/2.
-- Steps: 2000/2000; fuel: 1087 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 1020/2000 (51.00%).
-- Distance: planned 0.506; traveled 1.225.
-- Asteroid contact steps: 1069.
-- Simulation runtime: 4035.37 ms.
+- Steps: 4000/4000; fuel: 3306 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 210/4000 (5.25%).
+- Distance: planned 0.506; traveled 15.386.
+- Asteroid contact steps: 47.
+- Simulation runtime: 2769.05 ms.
 - Artifacts: [YAML](05/05_stats.yaml), [path](05/05_ship_simple.png), [boosters](05/05_booster.png), [full ship](05/05_ship_full.png).
+
+## Case 06: multi — pilot 05 (gpt)
+
+- Result: step limit; stars: 0/3.
+- Steps: 4000/4000; fuel: 2716 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 221/4000 (5.53%).
+- Distance: planned 1.061; traveled 4.202.
+- Asteroid contact steps: 1264.
+- Simulation runtime: 2762.85 ms.
+- Artifacts: [YAML](06/05_stats.yaml), [path](06/05_ship_simple.png), [boosters](06/05_booster.png), [full ship](06/05_ship_full.png).
 
 ## Case 01: straight_line — pilot 06 (gemini)
 
 - Result: success; stars: 1/1.
-- Steps: 279/2000; fuel: 539 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 9/279 (3.23%).
-- Distance: planned 0.500; traveled 0.475.
+- Steps: 276/4000; fuel: 536 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 8/276 (2.90%).
+- Distance: planned 0.500; traveled 0.474.
 - Asteroid contact steps: 0.
-- Simulation runtime: 220.35 ms.
+- Simulation runtime: 288.97 ms.
 - Artifacts: [YAML](01/06_stats.yaml), [path](01/06_ship_simple.png), [boosters](01/06_booster.png), [full ship](01/06_ship_full.png).
 
 ## Case 02: turning — pilot 06 (gemini)
 
 - Result: success; stars: 2/2.
-- Steps: 1204/2000; fuel: 1682 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 81/1204 (6.73%).
-- Distance: planned 1.059; traveled 2.930.
+- Steps: 1607/4000; fuel: 1970 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 124/1607 (7.72%).
+- Distance: planned 1.059; traveled 2.226.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1039.43 ms.
+- Simulation runtime: 1734.14 ms.
 - Artifacts: [YAML](02/06_stats.yaml), [path](02/06_ship_simple.png), [boosters](02/06_booster.png), [full ship](02/06_ship_full.png).
 
 ## Case 03: wrap_around — pilot 06 (gemini)
 
 - Result: success; stars: 2/2.
-- Steps: 1510/2000; fuel: 1767 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 84/1510 (5.56%).
-- Distance: planned 0.592; traveled 2.594.
+- Steps: 1203/4000; fuel: 1468 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 115/1203 (9.56%).
+- Distance: planned 0.592; traveled 1.542.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1102.97 ms.
+- Simulation runtime: 1607.60 ms.
 - Artifacts: [YAML](03/06_stats.yaml), [path](03/06_ship_simple.png), [boosters](03/06_booster.png), [full ship](03/06_ship_full.png).
 
 ## Case 04: path_optimization — pilot 06 (gemini)
 
 - Result: success; stars: 4/4.
-- Steps: 1333/2000; fuel: 1539 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 78/1333 (5.85%).
-- Distance: planned 0.576; traveled 2.389.
+- Steps: 1160/4000; fuel: 856 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 116/1160 (10.00%).
+- Distance: planned 0.576; traveled 0.773.
 - Asteroid contact steps: 0.
-- Simulation runtime: 1086.80 ms.
+- Simulation runtime: 1602.37 ms.
 - Artifacts: [YAML](04/06_stats.yaml), [path](04/06_ship_simple.png), [boosters](04/06_booster.png), [full ship](04/06_ship_full.png).
 
 ## Case 05: collision_avoidance — pilot 06 (gemini)
 
 - Result: success; stars: 2/2.
-- Steps: 1616/2000; fuel: 1717 booster-ticks.
-- Steps aborted by the `ms_per_step` limit: 87/1616 (5.38%).
-- Distance: planned 0.506; traveled 1.406.
-- Asteroid contact steps: 601.
-- Simulation runtime: 1189.56 ms.
+- Steps: 1221/4000; fuel: 1293 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 122/1221 (9.99%).
+- Distance: planned 0.506; traveled 1.233.
+- Asteroid contact steps: 186.
+- Simulation runtime: 1616.24 ms.
 - Artifacts: [YAML](05/06_stats.yaml), [path](05/06_ship_simple.png), [boosters](05/06_booster.png), [full ship](05/06_ship_full.png).
+
+## Case 06: multi — pilot 06 (gemini)
+
+- Result: success; stars: 3/3.
+- Steps: 3376/4000; fuel: 3442 booster-ticks.
+- Steps aborted by the `ms_per_step` limit: 131/3376 (3.88%).
+- Distance: planned 1.061; traveled 3.499.
+- Asteroid contact steps: 317.
+- Simulation runtime: 2279.08 ms.
+- Artifacts: [YAML](06/06_stats.yaml), [path](06/06_ship_simple.png), [boosters](06/06_booster.png), [full ship](06/06_ship_full.png).

@@ -8,19 +8,12 @@ The YML and TSV summaries contain one high-level record per case/pilot, includin
 
 - Naive: binary heading-error steering.
 - PID: proportional, integral, and derivative heading control with binary pulse modulation.
-- Advanced: toroidal visibility graph and receding-horizon beam search over binary thrust sequences. Predictions use the unchanged engine, prioritizing star lighting while penalizing collisions, velocity error, and rotation.
+- Advanced: exhaustive toroidal open-tour routing, cached visibility-graph waypoints, intercept guidance, stopping-angle attitude control, and kinematic rollouts for asteroid avoidance. Evaluation uses the unchanged Starlight engine; this pilot’s predictions approximate rigid-body motion.
 - Mistral: Held–Karp routing for up to 13 stars; nearest-neighbor initialization refined with seeded simulated annealing and 2-opt for larger cases; predictive velocity steering and asteroid avoidance.
-- GPT: multi-start nearest-neighbor routing refined with 2-opt, followed by receding-horizon beam search using the unchanged engine. Predictions prioritize target lighting and score estimated travel time, lateral velocity, heading, obstacle clearance, and contacts.
+- GPT: multi-start nearest-neighbor routing refined with 2-opt, followed by four-step rollouts of all four booster combinations using the unchanged Starlight engine. Predictions prioritize target lighting and score estimated travel time, lateral velocity, heading, obstacle clearance, and contacts.
 - Gemini: Held–Karp routing for up to 12 stars and nearest-neighbor routing refined with 2-opt for larger cases, followed by toroidal clearance-grid A* navigation, kinematic attitude control, and predictive collision avoidance.
 
 Routing runs inside the first timed simulation step, never before startup.
-
-Advanced holds each selected command for eight steps. During those steps,
-it searches from the engine-predicted state at the next control boundary.
-Each call advances at most 256 rollout steps, plus an eight-step lead-in
-when starting a search. Initial steering fires boosters while the first
-search runs. Target changes and asteroid contacts invalidate pending
-searches. The evaluator still enforces the wall-clock limit.
 
 Workers acknowledge readiness before the step response budget begins. This handshake performs no blueprint loading, controller construction, or planning. The evaluator then enforces `ms_per_step` as a wall-clock response budget covering request preparation, worker communication, blueprint loading, controller construction, planning, and command computation. On timeout, it kills and reaps the worker, disables both boosters for that step, and continues simulation. Before the next timed request, it starts a fresh worker while retaining any previously accepted route. Late commands are never applied.
 

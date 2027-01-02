@@ -2,24 +2,24 @@ autopilot_id: '05'
 autopilot: gpt
 test_id: '03'
 test_case: wrap_around
-max_steps: 2000
-steps: 1470
-aborted_steps: 251
-success: true
-end_condition: all_stars_lighted
+max_steps: 4000
+steps: 4000
+aborted_steps: 211
+success: false
+end_condition: step_limit
 stars_total: 2
-stars_lighted: 2
+stars_lighted: 0
 targets:
 - - 0.95
   - 0.05
 - - 0.05
   - 0.05
 planned_distance: 0.5924428908967299
-path_length: 2.4904500299785934
+path_length: 17.962153141594445
 asteroid_contact_steps: 0
-fuel_used: 1493
-victory_duration: 1443
+fuel_used: 2864
+victory_duration: null
 final_center:
-- 0.07865264390905698
-- 0.04353673240790764
-elapsed_ms: 1662.724625
+- 0.8891101241111754
+- 0.6325884620348613
+elapsed_ms: 2729.495875

@@ -164,3 +164,10 @@ we want to know where we are at in terms of test_case / pilots done.
 
 ## Config
 we want to configure which cases and pilots are to be run
+
+
+## Test case management
+adding a new test case should be easy
+- add test_case/xx.yml
+- update config.yml
+- run evaluate

@@ -1,1 +1,33 @@
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.13s
+    Checking gravitle-autopilot v0.1.0 (/Users/loicbourgois/github.com/loicbourgois/gravitle/autopilot)
+warning: this function has too many lines (104/100)
+   --> src/pilot_05_gpt/mod.rs:149:1
+    |
+149 | / fn estimate_remaining(
+150 | |     world: &World,
+151 | |     blueprint: &ShipBlueprint,
+152 | |     target: [f64; 2],
+153 | |     ship_radius: f64,
+154 | | ) -> f64 {
+    | |________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.96.0/index.html#too_many_lines
+    = note: `-W clippy::too-many-lines` implied by `-W clippy::pedantic`
+    = help: to override `-W clippy::pedantic` add `#[allow(clippy::too_many_lines)]`
+
+warning: this function has too many lines (105/100)
+    --> src/pilot_06_gemini/mod.rs:1135:1
+     |
+1135 | / fn final_guidance(
+1136 | |     kin: &Kinematics,
+1137 | |     map: &ObstacleMap,
+1138 | |     goal: [f64; 2],
+1139 | |     next_star: Option<[f64; 2]>,
+1140 | |     ship_radius: f64,
+1141 | | ) -> Guidance {
+     | |_____________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.96.0/index.html#too_many_lines
+
+warning: `gravitle-autopilot` (bin "gravitle-autopilot") generated 2 warnings (1 duplicate)
+warning: `gravitle-autopilot` (bin "gravitle-autopilot" test) generated 2 warnings (1 duplicate)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.34s

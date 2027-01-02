@@ -1,0 +1,27 @@
+autopilot_id: '05'
+autopilot: gpt
+test_id: '06'
+test_case: multi
+max_steps: 4000
+steps: 4000
+aborted_steps: 221
+success: false
+end_condition: step_limit
+stars_total: 3
+stars_lighted: 0
+targets:
+- - 0.25
+  - 0.5
+- - 0.5
+  - 0.75
+- - 0.75
+  - 0.5
+planned_distance: 1.0606601703749263
+path_length: 4.201838179739225
+asteroid_contact_steps: 1264
+fuel_used: 2716
+victory_duration: null
+final_center:
+- 0.4262979169686634
+- 0.7733890851338706
+elapsed_ms: 2762.8540409999996

@@ -2,9 +2,9 @@ autopilot_id: '05'
 autopilot: gpt
 test_id: '05'
 test_case: collision_avoidance
-max_steps: 2000
-steps: 2000
-aborted_steps: 1020
+max_steps: 4000
+steps: 4000
+aborted_steps: 210
 success: false
 end_condition: step_limit
 stars_total: 2
@@ -15,11 +15,11 @@ targets:
 - - 0.3
   - 0.6
 planned_distance: 0.5061552807990081
-path_length: 1.224606675189181
-asteroid_contact_steps: 1069
-fuel_used: 1087
+path_length: 15.385837336391425
+asteroid_contact_steps: 47
+fuel_used: 3306
 victory_duration: null
 final_center:
-- 0.13845427582661307
-- 0.43071178396542864
-elapsed_ms: 4035.3675000000003
+- 0.514272411664327
+- 0.18458737631638844
+elapsed_ms: 2769.046166

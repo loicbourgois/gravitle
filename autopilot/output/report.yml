@@ -1,360 +1,432 @@
 - test_id: '01'
   autopilot_id: '01'
   success: true
-  steps: 279
-  aborted_steps: 9
-  aborted_step_percentage: 3.225806451612903
-  stars_lighted: 1
-  stars_total: 1
-  fuel_used: 540
-  path_length: 0.474370883311685
-  asteroid_contact_steps: 0
-  elapsed_ms: 227.737417
-- test_id: '01'
-  autopilot_id: '02'
-  success: true
-  steps: 282
+  steps: 275
   aborted_steps: 7
-  aborted_step_percentage: 2.482269503546099
-  stars_lighted: 1
-  stars_total: 1
-  fuel_used: 535
-  path_length: 0.4723188143192356
-  asteroid_contact_steps: 0
-  elapsed_ms: 214.539792
-- test_id: '01'
-  autopilot_id: '03'
-  success: true
-  steps: 278
-  aborted_steps: 10
-  aborted_step_percentage: 3.597122302158273
+  aborted_step_percentage: 2.5454545454545454
   stars_lighted: 1
   stars_total: 1
   fuel_used: 536
-  path_length: 0.47236643287061153
+  path_length: 0.47272466761332177
   asteroid_contact_steps: 0
-  elapsed_ms: 229.442167
+  elapsed_ms: 241.87816700000002
 - test_id: '01'
-  autopilot_id: '04'
+  autopilot_id: '02'
   success: true
   steps: 278
-  aborted_steps: 7
-  aborted_step_percentage: 2.5179856115107913
+  aborted_steps: 8
+  aborted_step_percentage: 2.8776978417266186
   stars_lighted: 1
   stars_total: 1
-  fuel_used: 538
-  path_length: 0.47164562978241814
+  fuel_used: 531
+  path_length: 0.4742275039585368
   asteroid_contact_steps: 0
-  elapsed_ms: 213.010541
+  elapsed_ms: 241.69891700000002
+- test_id: '01'
+  autopilot_id: '03'
+  success: true
+  steps: 276
+  aborted_steps: 10
+  aborted_step_percentage: 3.6231884057971016
+  stars_lighted: 1
+  stars_total: 1
+  fuel_used: 532
+  path_length: 0.4732812293360638
+  asteroid_contact_steps: 0
+  elapsed_ms: 311.446
+- test_id: '01'
+  autopilot_id: '04'
+  success: true
+  steps: 277
+  aborted_steps: 12
+  aborted_step_percentage: 4.332129963898917
+  stars_lighted: 1
+  stars_total: 1
+  fuel_used: 518
+  path_length: 0.47360763254399124
+  asteroid_contact_steps: 0
+  elapsed_ms: 290.796833
 - test_id: '01'
   autopilot_id: '05'
-  success: true
-  steps: 448
-  aborted_steps: 194
-  aborted_step_percentage: 43.30357142857143
-  stars_lighted: 1
+  success: false
+  steps: 4000
+  aborted_steps: 179
+  aborted_step_percentage: 4.475
+  stars_lighted: 0
   stars_total: 1
-  fuel_used: 392
-  path_length: 0.4715326475329827
+  fuel_used: 0
+  path_length: 0.0
   asteroid_contact_steps: 0
-  elapsed_ms: 1253.645667
+  elapsed_ms: 2558.254416
 - test_id: '01'
   autopilot_id: '06'
   success: true
-  steps: 279
-  aborted_steps: 9
-  aborted_step_percentage: 3.225806451612903
+  steps: 276
+  aborted_steps: 8
+  aborted_step_percentage: 2.898550724637681
   stars_lighted: 1
   stars_total: 1
-  fuel_used: 539
-  path_length: 0.47480633761459934
+  fuel_used: 536
+  path_length: 0.4742699716484986
   asteroid_contact_steps: 0
-  elapsed_ms: 220.35250000000002
+  elapsed_ms: 288.971208
 - test_id: '02'
   autopilot_id: '01'
   success: true
-  steps: 768
-  aborted_steps: 76
-  aborted_step_percentage: 9.895833333333334
+  steps: 2670
+  aborted_steps: 131
+  aborted_step_percentage: 4.906367041198502
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 715
-  path_length: 1.652390126092591
+  fuel_used: 2651
+  path_length: 8.791850441834402
   asteroid_contact_steps: 0
-  elapsed_ms: 892.475042
+  elapsed_ms: 2086.5637920000004
 - test_id: '02'
   autopilot_id: '02'
-  success: false
-  steps: 2000
-  aborted_steps: 90
-  aborted_step_percentage: 4.5
-  stars_lighted: 0
+  success: true
+  steps: 1841
+  aborted_steps: 128
+  aborted_step_percentage: 6.9527430744160785
+  stars_lighted: 2
   stars_total: 2
-  fuel_used: 2928
-  path_length: 4.58306927949066
+  fuel_used: 2560
+  path_length: 4.129051067334543
   asteroid_contact_steps: 0
-  elapsed_ms: 1278.523375
+  elapsed_ms: 1853.1855830000002
 - test_id: '02'
   autopilot_id: '03'
   success: true
-  steps: 1150
-  aborted_steps: 79
-  aborted_step_percentage: 6.869565217391305
+  steps: 1074
+  aborted_steps: 98
+  aborted_step_percentage: 9.124767225325884
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 1586
-  path_length: 4.506350030683647
+  fuel_used: 1550
+  path_length: 4.483391183170597
   asteroid_contact_steps: 0
-  elapsed_ms: 1035.862583
+  elapsed_ms: 1467.9240419999999
 - test_id: '02'
   autopilot_id: '04'
-  success: false
-  steps: 2000
-  aborted_steps: 87
-  aborted_step_percentage: 4.35
-  stars_lighted: 1
-  stars_total: 2
-  fuel_used: 2357
-  path_length: 7.612359794270285
-  asteroid_contact_steps: 0
-  elapsed_ms: 1296.711375
-- test_id: '02'
-  autopilot_id: '05'
   success: true
-  steps: 1307
-  aborted_steps: 235
-  aborted_step_percentage: 17.98010711553175
+  steps: 2660
+  aborted_steps: 136
+  aborted_step_percentage: 5.112781954887218
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 1551
-  path_length: 2.128648625332908
+  fuel_used: 2573
+  path_length: 8.806857600451098
   asteroid_contact_steps: 0
-  elapsed_ms: 1633.946042
+  elapsed_ms: 2055.2078749999996
+- test_id: '02'
+  autopilot_id: '05'
+  success: false
+  steps: 4000
+  aborted_steps: 185
+  aborted_step_percentage: 4.625
+  stars_lighted: 1
+  stars_total: 2
+  fuel_used: 3268
+  path_length: 21.331176494518814
+  asteroid_contact_steps: 0
+  elapsed_ms: 2659.29075
 - test_id: '02'
   autopilot_id: '06'
   success: true
-  steps: 1204
-  aborted_steps: 81
-  aborted_step_percentage: 6.7275747508305646
+  steps: 1607
+  aborted_steps: 124
+  aborted_step_percentage: 7.716241443683883
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 1682
-  path_length: 2.9297716578540913
+  fuel_used: 1970
+  path_length: 2.2262811943659293
   asteroid_contact_steps: 0
-  elapsed_ms: 1039.433417
+  elapsed_ms: 1734.1439169999999
 - test_id: '03'
   autopilot_id: '01'
-  success: false
-  steps: 2000
-  aborted_steps: 92
-  aborted_step_percentage: 4.6
-  stars_lighted: 1
+  success: true
+  steps: 1209
+  aborted_steps: 114
+  aborted_step_percentage: 9.429280397022332
+  stars_lighted: 2
   stars_total: 2
-  fuel_used: 1952
-  path_length: 2.177672430851198
+  fuel_used: 1126
+  path_length: 2.0388813937785732
   asteroid_contact_steps: 0
-  elapsed_ms: 1271.570792
+  elapsed_ms: 1498.22875
 - test_id: '03'
   autopilot_id: '02'
-  success: false
-  steps: 2000
-  aborted_steps: 90
-  aborted_step_percentage: 4.5
-  stars_lighted: 0
+  success: true
+  steps: 3235
+  aborted_steps: 135
+  aborted_step_percentage: 4.1731066460587325
+  stars_lighted: 2
   stars_total: 2
-  fuel_used: 2865
-  path_length: 4.208607280748778
+  fuel_used: 4315
+  path_length: 7.451184152996746
   asteroid_contact_steps: 0
-  elapsed_ms: 1278.847625
+  elapsed_ms: 2195.19875
 - test_id: '03'
   autopilot_id: '03'
   success: true
-  steps: 736
-  aborted_steps: 78
-  aborted_step_percentage: 10.597826086956522
+  steps: 729
+  aborted_steps: 50
+  aborted_step_percentage: 6.858710562414266
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 1124
-  path_length: 2.0387497443497042
+  fuel_used: 1159
+  path_length: 2.040351725904183
   asteroid_contact_steps: 0
-  elapsed_ms: 878.9573750000001
+  elapsed_ms: 831.4170829999999
 - test_id: '03'
   autopilot_id: '04'
   success: false
-  steps: 2000
-  aborted_steps: 89
-  aborted_step_percentage: 4.45
+  steps: 4000
+  aborted_steps: 138
+  aborted_step_percentage: 3.45
   stars_lighted: 1
   stars_total: 2
-  fuel_used: 2138
-  path_length: 1.7817458529566361
+  fuel_used: 3935
+  path_length: 7.956772322716726
   asteroid_contact_steps: 0
-  elapsed_ms: 1284.0229160000001
+  elapsed_ms: 2375.689209
 - test_id: '03'
   autopilot_id: '05'
-  success: true
-  steps: 1470
-  aborted_steps: 251
-  aborted_step_percentage: 17.07482993197279
-  stars_lighted: 2
+  success: false
+  steps: 4000
+  aborted_steps: 211
+  aborted_step_percentage: 5.275
+  stars_lighted: 0
   stars_total: 2
-  fuel_used: 1493
-  path_length: 2.4904500299785934
+  fuel_used: 2864
+  path_length: 17.962153141594445
   asteroid_contact_steps: 0
-  elapsed_ms: 1662.724625
+  elapsed_ms: 2729.495875
 - test_id: '03'
   autopilot_id: '06'
   success: true
-  steps: 1510
-  aborted_steps: 84
-  aborted_step_percentage: 5.562913907284768
+  steps: 1203
+  aborted_steps: 115
+  aborted_step_percentage: 9.559434746467165
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 1767
-  path_length: 2.5943846434216598
+  fuel_used: 1468
+  path_length: 1.5416446722042103
   asteroid_contact_steps: 0
-  elapsed_ms: 1102.965375
+  elapsed_ms: 1607.602917
 - test_id: '04'
   autopilot_id: '01'
   success: false
-  steps: 2000
-  aborted_steps: 91
-  aborted_step_percentage: 4.55
-  stars_lighted: 1
-  stars_total: 4
-  fuel_used: 1962
-  path_length: 1.5834392869219327
-  asteroid_contact_steps: 0
-  elapsed_ms: 1280.505209
-- test_id: '04'
-  autopilot_id: '02'
-  success: false
-  steps: 2000
-  aborted_steps: 88
-  aborted_step_percentage: 4.4
+  steps: 4000
+  aborted_steps: 138
+  aborted_step_percentage: 3.45
   stars_lighted: 3
   stars_total: 4
-  fuel_used: 2828
-  path_length: 3.8424878151390387
+  fuel_used: 3970
+  path_length: 5.2707328365887784
   asteroid_contact_steps: 0
-  elapsed_ms: 1302.183292
+  elapsed_ms: 2365.877125
+- test_id: '04'
+  autopilot_id: '02'
+  success: false
+  steps: 4000
+  aborted_steps: 134
+  aborted_step_percentage: 3.35
+  stars_lighted: 3
+  stars_total: 4
+  fuel_used: 5437
+  path_length: 9.34270752201914
+  asteroid_contact_steps: 0
+  elapsed_ms: 2381.706167
 - test_id: '04'
   autopilot_id: '03'
   success: true
-  steps: 902
-  aborted_steps: 84
-  aborted_step_percentage: 9.312638580931264
+  steps: 1008
+  aborted_steps: 104
+  aborted_step_percentage: 10.317460317460318
   stars_lighted: 4
   stars_total: 4
-  fuel_used: 1207
-  path_length: 2.091652152372933
+  fuel_used: 1542
+  path_length: 1.9250841008138226
   asteroid_contact_steps: 0
-  elapsed_ms: 959.097792
+  elapsed_ms: 1450.020458
 - test_id: '04'
   autopilot_id: '04'
-  success: false
-  steps: 2000
-  aborted_steps: 85
-  aborted_step_percentage: 4.25
-  stars_lighted: 1
-  stars_total: 4
-  fuel_used: 2092
-  path_length: 1.3970429401964208
-  asteroid_contact_steps: 0
-  elapsed_ms: 1261.3535419999998
-- test_id: '04'
-  autopilot_id: '05'
   success: true
-  steps: 1858
-  aborted_steps: 266
-  aborted_step_percentage: 14.316469321851454
+  steps: 3746
+  aborted_steps: 128
+  aborted_step_percentage: 3.416978109983983
   stars_lighted: 4
   stars_total: 4
-  fuel_used: 1945
-  path_length: 2.7395740787540825
+  fuel_used: 3718
+  path_length: 3.990334124107027
   asteroid_contact_steps: 0
-  elapsed_ms: 1826.0402500000002
+  elapsed_ms: 2342.486375
+- test_id: '04'
+  autopilot_id: '05'
+  success: false
+  steps: 4000
+  aborted_steps: 215
+  aborted_step_percentage: 5.375
+  stars_lighted: 3
+  stars_total: 4
+  fuel_used: 3372
+  path_length: 19.147025376254273
+  asteroid_contact_steps: 0
+  elapsed_ms: 2742.773
 - test_id: '04'
   autopilot_id: '06'
   success: true
-  steps: 1333
-  aborted_steps: 78
-  aborted_step_percentage: 5.851462865716429
+  steps: 1160
+  aborted_steps: 116
+  aborted_step_percentage: 10.0
   stars_lighted: 4
   stars_total: 4
-  fuel_used: 1539
-  path_length: 2.389236241289969
+  fuel_used: 856
+  path_length: 0.7728510394926761
   asteroid_contact_steps: 0
-  elapsed_ms: 1086.7975000000001
+  elapsed_ms: 1602.368209
 - test_id: '05'
   autopilot_id: '01'
-  success: false
-  steps: 2000
-  aborted_steps: 92
-  aborted_step_percentage: 4.6
-  stars_lighted: 1
+  success: true
+  steps: 1716
+  aborted_steps: 124
+  aborted_step_percentage: 7.226107226107226
+  stars_lighted: 2
   stars_total: 2
-  fuel_used: 1957
-  path_length: 1.623725835353769
-  asteroid_contact_steps: 201
-  elapsed_ms: 1282.596916
+  fuel_used: 1637
+  path_length: 1.4677046935209548
+  asteroid_contact_steps: 314
+  elapsed_ms: 1814.6073330000002
 - test_id: '05'
   autopilot_id: '02'
   success: false
-  steps: 2000
-  aborted_steps: 91
-  aborted_step_percentage: 4.55
+  steps: 4000
+  aborted_steps: 137
+  aborted_step_percentage: 3.425
   stars_lighted: 0
   stars_total: 2
-  fuel_used: 2816
-  path_length: 2.0000740112414404
-  asteroid_contact_steps: 548
-  elapsed_ms: 1290.3092080000001
+  fuel_used: 5934
+  path_length: 6.133364253992979
+  asteroid_contact_steps: 486
+  elapsed_ms: 2379.837583
 - test_id: '05'
   autopilot_id: '03'
   success: true
-  steps: 1302
-  aborted_steps: 106
-  aborted_step_percentage: 8.141321044546851
+  steps: 1067
+  aborted_steps: 134
+  aborted_step_percentage: 12.558575445173384
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 1610
-  path_length: 1.0159973417387111
-  asteroid_contact_steps: 234
-  elapsed_ms: 1214.042334
+  fuel_used: 1296
+  path_length: 0.7440113843321209
+  asteroid_contact_steps: 180
+  elapsed_ms: 1682.8414999999998
 - test_id: '05'
   autopilot_id: '04'
   success: false
-  steps: 2000
-  aborted_steps: 86
-  aborted_step_percentage: 4.3
+  steps: 4000
+  aborted_steps: 129
+  aborted_step_percentage: 3.225
   stars_lighted: 1
   stars_total: 2
-  fuel_used: 2204
-  path_length: 2.884347334589795
-  asteroid_contact_steps: 111
-  elapsed_ms: 1282.687208
+  fuel_used: 3995
+  path_length: 5.752919099718978
+  asteroid_contact_steps: 349
+  elapsed_ms: 2397.629625
 - test_id: '05'
   autopilot_id: '05'
   success: false
-  steps: 2000
-  aborted_steps: 1020
-  aborted_step_percentage: 51.0
+  steps: 4000
+  aborted_steps: 210
+  aborted_step_percentage: 5.25
   stars_lighted: 1
   stars_total: 2
-  fuel_used: 1087
-  path_length: 1.224606675189181
-  asteroid_contact_steps: 1069
-  elapsed_ms: 4035.3675000000003
+  fuel_used: 3306
+  path_length: 15.385837336391425
+  asteroid_contact_steps: 47
+  elapsed_ms: 2769.046166
 - test_id: '05'
   autopilot_id: '06'
   success: true
-  steps: 1616
-  aborted_steps: 87
-  aborted_step_percentage: 5.383663366336633
+  steps: 1221
+  aborted_steps: 122
+  aborted_step_percentage: 9.991809991809992
   stars_lighted: 2
   stars_total: 2
-  fuel_used: 1717
-  path_length: 1.4062814054246577
-  asteroid_contact_steps: 601
-  elapsed_ms: 1189.56075
+  fuel_used: 1293
+  path_length: 1.232930081183142
+  asteroid_contact_steps: 186
+  elapsed_ms: 1616.2404999999999
+- test_id: '06'
+  autopilot_id: '01'
+  success: false
+  steps: 4000
+  aborted_steps: 131
+  aborted_step_percentage: 3.275
+  stars_lighted: 1
+  stars_total: 3
+  fuel_used: 4086
+  path_length: 5.683710549673959
+  asteroid_contact_steps: 313
+  elapsed_ms: 2406.160667
+- test_id: '06'
+  autopilot_id: '02'
+  success: false
+  steps: 4000
+  aborted_steps: 136
+  aborted_step_percentage: 3.4
+  stars_lighted: 0
+  stars_total: 3
+  fuel_used: 5626
+  path_length: 7.011619619920922
+  asteroid_contact_steps: 405
+  elapsed_ms: 2421.736292
+- test_id: '06'
+  autopilot_id: '03'
+  success: true
+  steps: 2314
+  aborted_steps: 157
+  aborted_step_percentage: 6.784788245462403
+  stars_lighted: 3
+  stars_total: 3
+  fuel_used: 2648
+  path_length: 4.274929296132089
+  asteroid_contact_steps: 35
+  elapsed_ms: 2172.526292
+- test_id: '06'
+  autopilot_id: '04'
+  success: false
+  steps: 4000
+  aborted_steps: 134
+  aborted_step_percentage: 3.35
+  stars_lighted: 2
+  stars_total: 3
+  fuel_used: 3929
+  path_length: 4.859636466115099
+  asteroid_contact_steps: 443
+  elapsed_ms: 2429.9375
+- test_id: '06'
+  autopilot_id: '05'
+  success: false
+  steps: 4000
+  aborted_steps: 221
+  aborted_step_percentage: 5.525
+  stars_lighted: 0
+  stars_total: 3
+  fuel_used: 2716
+  path_length: 4.201838179739225
+  asteroid_contact_steps: 1264
+  elapsed_ms: 2762.8540409999996
+- test_id: '06'
+  autopilot_id: '06'
+  success: true
+  steps: 3376
+  aborted_steps: 131
+  aborted_step_percentage: 3.8803317535545023
+  stars_lighted: 3
+  stars_total: 3
+  fuel_used: 3442
+  path_length: 3.4985193090713738
+  asteroid_contact_steps: 317
+  elapsed_ms: 2279.0758339999998

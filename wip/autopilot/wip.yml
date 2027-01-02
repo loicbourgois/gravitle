@@ -55,6 +55,7 @@ implementation:
   - file://./../../../gravitle/autopilot/test_case/03.yml
   - file://./../../../gravitle/autopilot/test_case/04.yml
   - file://./../../../gravitle/autopilot/test_case/05.yml
+  - file://./../../../gravitle/autopilot/test_case/06.yml
 
   - file://./../../../gravitle/wip/autopilot/pilot_03_advanced/wip.yml
   - file://./../../../gravitle/wip/autopilot/pilot_04_mistral/wip.yml

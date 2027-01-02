@@ -1,10 +1,10 @@
 # Reasoning
 
-The specifications are compatible with the supplied references. Runtime ship construction and the permitted adapters allow the required setup without changing the physics engine.
+The supplied requirements and references reveal no concrete contradictions. Differences in ship loading and positioning are compatible with the explicitly permitted adapters.
 
 # Executive summary
 
-No concrete inconsistencies found.
+No confirmed inconsistencies.
 
 # Updates
 

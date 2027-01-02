@@ -13,22 +13,12 @@ const COMMANDS: [[bool; 2]; 4] = [
     [true, true],
 ];
 const CONTROL_PERIOD: u32 = 4;
-const SEARCH_DEPTH: u32 = 3;
-const BEAM_WIDTH: usize = 4;
-
-
-struct SearchNode {
-    world: World,
-    first_command: [bool; 2],
-    contact_cost: f64,
-    score: f64,
-}
 
 
 #[derive(Default)]
 pub(super) struct Controller {
     last_command: [bool; 2],
-    remaining_steps: u32,
+    command_until: u32,
     target_index: Option<usize>,
 }
 
@@ -66,10 +56,9 @@ impl Controller {
             return [false; 2];
         };
 
-        if self.remaining_steps > 0
+        if world.step < self.command_until
             && self.target_index == Some(target_index)
         {
-            self.remaining_steps -= 1;
             return self.last_command;
         }
 
@@ -81,7 +70,7 @@ impl Controller {
             ship_radius,
         );
         self.target_index = Some(target_index);
-        self.remaining_steps = CONTROL_PERIOD - 1;
+        self.command_until = world.step.saturating_add(CONTROL_PERIOD);
         self.last_command
     }
 }
@@ -172,52 +161,80 @@ fn estimate_remaining(
         sum[1] += f64::from(particle.p.y - particle.pp.y) / count;
         sum
     });
-    let delta = [
+    let nearest_delta = [
         maths::torus_delta(target[0] - state.center[0]),
         maths::torus_delta(target[1] - state.center[1]),
     ];
-    let distance = delta[0].hypot(delta[1]);
 
-    if distance < 1.0e-9 {
+    if nearest_delta[0].hypot(nearest_delta[1]) < 1.0e-9 {
         return 0.0;
     }
 
-    let closing_speed =
-        (velocity[0] * delta[0] + velocity[1] * delta[1]) / distance;
-    let lateral_speed =
-        (velocity[0] * delta[1] - velocity[1] * delta[0]) / distance;
-
     // Guidance estimates only; candidate rollouts use Starlight unchanged.
-    let acceleration = 0.0002 / count;
-    let remaining = (distance - SHIP_PARTICLE_DIAMETER * 0.5).max(0.0);
-    let travel_time = (
-        (closing_speed * closing_speed + 2.0 * acceleration * remaining)
-            .sqrt()
-            - closing_speed
-    ) / acceleration;
-
-    let aim = [
-        delta[0] - velocity[0] * travel_time,
-        delta[1] - velocity[1] * travel_time,
-    ];
-    let aim_heading = if aim[0].hypot(aim[1]) > 1.0e-9 {
-        aim[0].atan2(aim[1])
+    let (linear_acceleration, angular_velocity, angular_acceleration) =
+        motion_estimate(world, blueprint, state.center, velocity);
+    let acceleration =
+        linear_acceleration[0].hypot(linear_acceleration[1]);
+    let thrust_heading = if acceleration > 1.0e-12 {
+        linear_acceleration[0].atan2(linear_acceleration[1])
     } else {
-        delta[0].atan2(delta[1])
+        state.heading
     };
-    let heading_error =
-        (aim_heading - state.heading + PI).rem_euclid(TAU) - PI;
-    let (angular_velocity, angular_acceleration) =
-        angular_motion(world, blueprint, state.center, velocity);
-    let turn_cost = estimate_turn_time(
-        heading_error,
-        angular_velocity,
-        angular_acceleration,
-    );
+    let acceleration = acceleration.max(1.0e-9);
+    let mut best = (f64::INFINITY, 0.0_f64);
+
+    // A longer wrapped approach can be faster than reversing momentum.
+    for x_offset in [-1.0, 0.0, 1.0] {
+        for y_offset in [-1.0, 0.0, 1.0] {
+            let delta = [
+                nearest_delta[0] + x_offset,
+                nearest_delta[1] + y_offset,
+            ];
+            let distance = delta[0].hypot(delta[1]);
+            let closing_speed =
+                (velocity[0] * delta[0] + velocity[1] * delta[1])
+                    / distance;
+            let lateral_speed =
+                (velocity[0] * delta[1] - velocity[1] * delta[0])
+                    / distance;
+            let remaining =
+                (distance - SHIP_PARTICLE_DIAMETER * 0.5).max(0.0);
+            let travel_time = (
+                (closing_speed * closing_speed
+                    + 2.0 * acceleration * remaining)
+                    .sqrt()
+                    - closing_speed
+            ) / acceleration;
+
+            let aim = [
+                delta[0] - velocity[0] * travel_time,
+                delta[1] - velocity[1] * travel_time,
+            ];
+            let aim_heading = if aim[0].hypot(aim[1]) > 1.0e-9 {
+                aim[0].atan2(aim[1])
+            } else {
+                delta[0].atan2(delta[1])
+            };
+            let heading_error =
+                (aim_heading - thrust_heading + PI).rem_euclid(TAU) - PI;
+            let turn_cost = estimate_turn_time(
+                heading_error,
+                angular_velocity,
+                angular_acceleration,
+            );
+            let score = travel_time
+                + 0.35 * lateral_speed.abs() / acceleration
+                + turn_cost;
+
+            if score < best.0 {
+                best = (score, travel_time);
+            }
+        }
+    }
 
     let speed_squared =
         velocity[0] * velocity[0] + velocity[1] * velocity[1];
-    let clearance_horizon = travel_time.min(64.0);
+    let clearance_horizon = best.1.min(64.0);
     let clearance_cost = snapshot
         .iter()
         .filter(|particle| particle.kind == Kind::Asteroid)
@@ -248,19 +265,120 @@ fn estimate_remaining(
         })
         .fold(0.0_f64, f64::max);
 
-    travel_time
-        + 0.35 * lateral_speed.abs() / acceleration
-        + turn_cost
-        + clearance_cost
+    best.0 + clearance_cost
 }
 
-fn angular_motion(
+
+fn search_command(
+    world: &World,
+    blueprint: &ShipBlueprint,
+    target: [f64; 2],
+    target_index: usize,
+    ship_radius: f64,
+) -> [bool; 2] {
+    const SEARCH_DEPTH: u32 = 3;
+    const BEAM_WIDTH: usize = 2;
+
+    struct Branch {
+        world: World,
+        first_command: [bool; 2],
+        contact_cost: f64,
+        score: f64,
+    }
+
+    let mut beam = vec![Branch {
+        world: copy_world(world),
+        first_command: COMMANDS[0],
+        contact_cost: 0.0,
+        score: 0.0,
+    }];
+
+    for depth in 0..SEARCH_DEPTH {
+        let mut next = Vec::with_capacity(beam.len() * COMMANDS.len());
+        let mut best_hit: Option<(u32, [bool; 2])> = None;
+
+        for branch in &beam {
+            'commands: for command in COMMANDS {
+                let mut predicted = copy_world(&branch.world);
+                let mut contact_cost = branch.contact_cost;
+                let first_command = if depth == 0 {
+                    command
+                } else {
+                    branch.first_command
+                };
+
+                for (index, activated) in command.into_iter().enumerate() {
+                    predicted.set_particle_activated(
+                        blueprint.boosters[index],
+                        u32::from(activated),
+                    );
+                }
+
+                for step in 1..=CONTROL_PERIOD {
+                    predicted.run_step();
+
+                    let snapshot = particles(&predicted);
+                    if snapshot.iter().any(|particle| {
+                        particle.kind == Kind::Asteroid
+                            && particle.collision_response_count > 0
+                    }) {
+                        contact_cost += 8.0;
+                    }
+
+                    if snapshot[target_index].kind == Kind::Lighted {
+                        let elapsed = depth * CONTROL_PERIOD + step;
+
+                        if best_hit
+                            .as_ref()
+                            .is_none_or(|(best, _)| elapsed < *best)
+                        {
+                            best_hit = Some((elapsed, first_command));
+                        }
+
+                        continue 'commands;
+                    }
+                }
+
+                let score = f64::from((depth + 1) * CONTROL_PERIOD)
+                    + contact_cost
+                    + estimate_remaining(
+                        &predicted,
+                        blueprint,
+                        target,
+                        ship_radius,
+                    );
+
+                next.push(Branch {
+                    world: predicted,
+                    first_command,
+                    contact_cost,
+                    score,
+                });
+            }
+        }
+
+        // Earlier depths have already been checked for every retained branch.
+        if let Some((_, command)) = best_hit {
+            return command;
+        }
+
+        next.sort_by(|left, right| left.score.total_cmp(&right.score));
+        next.truncate(BEAM_WIDTH);
+        beam = next;
+    }
+
+    beam.first()
+        .map_or(COMMANDS[0], |branch| branch.first_command)
+}
+
+fn motion_estimate(
     world: &World,
     blueprint: &ShipBlueprint,
     center: [f64; 2],
     velocity: [f64; 2],
-) -> (f64, f64) {
+) -> ([f64; 2], f64, f64) {
     let ship = &particles(world)[..blueprint.parts.len()];
+    let count = ship.len() as f64;
     let offset = |particle: &Particle| {
         [
             maths::torus_delta(f64::from(particle.p.x) - center[0]),
@@ -284,11 +402,12 @@ fn angular_motion(
     }
 
     let inertia = inertia.max(1.0e-12);
-    let mut accelerations = [0.0_f64; 2];
+    let mut linear_acceleration = [0.0_f64; 2];
+    let mut angular_accelerations = [0.0_f64; 2];
 
     for (side, index) in blueprint.boosters.into_iter().enumerate() {
         let booster = &ship[index as usize];
-        let mut thrust_direction = [0.0; 2];
+        let mut direction = [0.0; 2];
 
         for &(left, right) in &blueprint.links {
             let neighbor_index = if left == index {
@@ -300,126 +419,44 @@ fn angular_motion(
             };
             let neighbor = &ship[neighbor_index as usize];
 
-            thrust_direction[0] += maths::torus_delta(
+            direction[0] += maths::torus_delta(
                 f64::from(neighbor.p.x) - f64::from(booster.p.x),
             );
-            thrust_direction[1] += maths::torus_delta(
+            direction[1] += maths::torus_delta(
                 f64::from(neighbor.p.y) - f64::from(booster.p.y),
             );
         }
 
-        let length = thrust_direction[0].hypot(thrust_direction[1]);
+        let length = direction[0].hypot(direction[1]);
         if length > 1.0e-12 {
+            // Starlight accelerates boosters away from linked neighbors.
+            let thrust = [
+                -0.0001 * direction[0] / length,
+                -0.0001 * direction[1] / length,
+            ];
+            linear_acceleration[0] += thrust[0] / count;
+            linear_acceleration[1] += thrust[1] / count;
+
             let position = offset(booster);
 
-            // Ship heading increases clockwise, opposite to the cross product.
-            accelerations[side] = 0.0001
-                * (position[1] * thrust_direction[0]
-                    - position[0] * thrust_direction[1])
-                / (length * inertia);
+            // Heading uses atan2(x, y), opposite to cross-product rotation.
+            angular_accelerations[side] = (
+                position[1] * thrust[0] - position[0] * thrust[1]
+            ) / inertia;
         }
     }
 
-    let angular_acceleration = accelerations[0]
+    let angular_acceleration = angular_accelerations[0]
         .abs()
-        .max(accelerations[1].abs())
-        .max((accelerations[0] + accelerations[1]).abs())
+        .max(angular_accelerations[1].abs())
+        .max((angular_accelerations[0] + angular_accelerations[1]).abs())
         .max(1.0e-9);
 
-    (-angular_momentum / inertia, angular_acceleration)
-}
-
-fn search_command(
-    world: &World,
-    blueprint: &ShipBlueprint,
-    target: [f64; 2],
-    target_index: usize,
-    ship_radius: f64,
-) -> [bool; 2] {
-    let mut beam = vec![SearchNode {
-        world: copy_world(world),
-        first_command: [false; 2],
-        contact_cost: 0.0,
-        score: 0.0,
-    }];
-
-    for depth in 0..SEARCH_DEPTH {
-        let elapsed = depth * CONTROL_PERIOD;
-        let mut candidates =
-            Vec::with_capacity(beam.len() * COMMANDS.len());
-        let mut best_hit: Option<(u32, [bool; 2])> = None;
-
-        for node in &beam {
-            'commands: for command in COMMANDS {
-                let first_command = if depth == 0 {
-                    command
-                } else {
-                    node.first_command
-                };
-                let mut predicted = copy_world(&node.world);
-                let mut contact_cost = node.contact_cost;
-
-                for (index, activated) in command.into_iter().enumerate() {
-                    predicted.set_particle_activated(
-                        blueprint.boosters[index],
-                        u32::from(activated),
-                    );
-                }
-
-                for step in 1..=CONTROL_PERIOD {
-                    predicted.run_step();
-
-                    let snapshot = particles(&predicted);
-                    if snapshot.iter().any(|particle| {
-                        particle.kind == Kind::Asteroid
-                            && particle.collision_response_count > 0
-                    }) {
-                        contact_cost += 8.0;
-                    }
-
-                    if snapshot[target_index].kind == Kind::Lighted {
-                        let arrival = elapsed + step;
-                        if best_hit
-                            .as_ref()
-                            .is_none_or(|(best, _)| arrival < *best)
-                        {
-                            best_hit = Some((arrival, first_command));
-                        }
-                        continue 'commands;
-                    }
-                }
-
-                let score = f64::from(elapsed + CONTROL_PERIOD)
-                    + contact_cost
-                    + estimate_remaining(
-                        &predicted,
-                        blueprint,
-                        target,
-                        ship_radius,
-                    );
-
-                candidates.push(SearchNode {
-                    world: predicted,
-                    first_command,
-                    contact_cost,
-                    score,
-                });
-            }
-        }
-
-        if let Some((_, command)) = best_hit {
-            return command;
-        }
-
-        candidates.sort_by(|left, right| {
-            left.score.total_cmp(&right.score)
-        });
-        candidates.truncate(BEAM_WIDTH);
-        beam = candidates;
-    }
-
-    beam.first()
-        .map_or([false; 2], |node| node.first_command)
+    (
+        linear_acceleration,
+        -angular_momentum / inertia,
+        angular_acceleration,
+    )
 }
 
 pub(super) fn shortest_route(

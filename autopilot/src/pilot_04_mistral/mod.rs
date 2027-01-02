@@ -2,26 +2,35 @@ use super::maths::{torus_delta, torus_distance};
 use super::{Asteroid, Kind, ShipBlueprint, World, particles, ship_state};
 use std::f64::consts::PI;
 
-const MAX_SPEED: f64 = 0.014;
-const MIN_SPEED: f64 = 0.002;
-const BRAKE_ACCEL: f64 = 0.00025;
-const BOOSTER_ACCEL: f64 = 0.0001;
-const LOOKAHEAD_STEPS: f64 = 25.0;
-const LOOKAHEAD_SAMPLES: usize = 6;
-const HEADING_TOLERANCE: f64 = 0.05;
-const CRUISE_TOLERANCE: f64 = 0.45;
-const CRUISE_DISTANCE: f64 = 0.25;
-const THRUST_EPSILON: f64 = 0.00001;
-const AVOIDANCE_MARGIN: f64 = 0.03;
-const VELOCITY_SMOOTHING: f64 = 0.4;
-const SA_ITERATIONS: usize = 5_000;
-const SA_INITIAL_TEMP: f64 = 0.02;
-const SA_SEED: u64 = 0x5EED_0404_5EED_0404;
 const EXACT_ROUTE_MAX_STARS: usize = 13;
+const SA_SEED: u64 = 0x5EED;
+const SA_ITERATIONS: usize = 20_000;
+const SA_INITIAL_TEMP: f64 = 0.05;
+
+const MAX_SPEED: f64 = 0.016;
+const BRAKE_ACCEL: f64 = 0.00016;
+const BOOSTER_ACCEL: f64 = 0.0001;
+const LOOKAHEAD_STEPS: f64 = 20.0;
+const LOOKAHEAD_SAMPLES: usize = 8;
+const MIN_LOOKAHEAD_SPEED: f64 = 0.004;
+const SPEED_TOLERANCE: f64 = 0.00025;
+const MIN_APPROACH_SPEED: f64 = 0.002;
+const HEADING_TOLERANCE: f64 = 0.05;
+const THRUST_EPSILON: f64 = 0.00001;
+const AVOIDANCE_MARGIN: f64 = 0.018;
+const AVOIDANCE_SPEED_FACTOR: f64 = 2.0;
+const VELOCITY_SMOOTHING: f64 = 0.4;
+const HEADING_SMOOTHING: f64 = 0.35;
+const HEADING_PREDICTION_STEPS: f64 = 3.0;
+const AVOIDANCE_TANGENT: f64 = 1.5;
+const AVOIDANCE_BLEND_CAP: f64 = 0.7;
 
 pub(super) struct Controller {
     previous_center: Option<[f64; 2]>,
+    previous_heading: Option<f64>,
+    previous_step: Option<u32>,
     velocity: [f64; 2],
+    heading_rate: f64,
     thrust_phase: bool,
 }
 
@@ -29,15 +38,16 @@ impl Controller {
     pub(super) fn new() -> Self {
         Self {
             previous_center: None,
+            previous_heading: None,
+            previous_step: None,
             velocity: [0.0; 2],
+            heading_rate: 0.0,
             thrust_phase: false,
         }
     }
 
     pub(super) fn reset(&mut self) {
-        self.previous_center = None;
-        self.velocity = [0.0; 2];
-        self.thrust_phase = false;
+        *self = Self::new();
     }
 
     pub(super) fn command(
@@ -49,17 +59,29 @@ impl Controller {
         ship_radius: f64,
     ) -> [bool; 2] {
         let state = ship_state(world, blueprint);
+        let elapsed = self.previous_step.map_or(1.0, |previous_step| {
+            f64::from(world.step.saturating_sub(previous_step).max(1))
+        });
 
         if let Some(previous) = self.previous_center {
             let measured = delta(previous, state.center);
             self.velocity = [
                 self.velocity[0] * (1.0 - VELOCITY_SMOOTHING)
-                    + measured[0] * VELOCITY_SMOOTHING,
+                    + measured[0] / elapsed * VELOCITY_SMOOTHING,
                 self.velocity[1] * (1.0 - VELOCITY_SMOOTHING)
-                    + measured[1] * VELOCITY_SMOOTHING,
+                    + measured[1] / elapsed * VELOCITY_SMOOTHING,
             ];
         }
         self.previous_center = Some(state.center);
+        self.previous_step = Some(world.step);
+
+        if let Some(previous) = self.previous_heading {
+            let measured = wrap_angle(state.heading - previous) / elapsed;
+            self.heading_rate = self.heading_rate
+                * (1.0 - HEADING_SMOOTHING)
+                + measured * HEADING_SMOOTHING;
+        }
+        self.previous_heading = Some(state.heading);
 
         let target_delta = delta(state.center, target);
         let target_distance = norm(target_delta);
@@ -72,64 +94,68 @@ impl Controller {
             [0.0; 2]
         };
 
-        let (avoidance, max_strength) =
-            avoidance_vector(world, state.center, self.velocity, ship_radius);
+        let (avoidance, max_strength) = avoidance_vector(
+            world,
+            state.center,
+            self.velocity,
+            target_direction,
+            ship_radius,
+        );
         let guide = guidance_vector(target_direction, avoidance, max_strength);
-
-        let desired = desired_speed(
+        let desired_speed = desired_speed(
             target_distance,
+            ship_radius,
             max_strength,
             guide[0].atan2(guide[1]),
             state.heading,
         );
-        let desired_velocity = [guide[0] * desired, guide[1] * desired];
-        let acceleration = [
-            desired_velocity[0] - self.velocity[0],
-            desired_velocity[1] - self.velocity[1],
+        let desired_velocity = [
+            guide[0] * desired_speed,
+            guide[1] * desired_speed,
         ];
-        let acceleration_length = norm(acceleration);
 
-        let steering = if acceleration_length > THRUST_EPSILON {
-            acceleration
-        } else {
-            guide
-        };
+        let (steering, correction) = steering_command(
+            self.velocity,
+            desired_velocity,
+            guide,
+            desired_speed,
+        );
+
         let desired_heading = if norm(steering) > f64::EPSILON {
             steering[0].atan2(steering[1])
         } else {
             state.heading
         };
-        let error = wrap_angle(desired_heading - state.heading);
+        let predicted_heading =
+            state.heading + self.heading_rate * HEADING_PREDICTION_STEPS;
+        let error = wrap_angle(desired_heading - predicted_heading);
 
-        // Far from the target, tolerate a wide heading error and keep both
-        // boosters firing: pursuit guidance closes the error while the ship
-        // accelerates, which is faster than turning in place. Close to the
-        // target, tighten the tolerance for a precise arrival.
-        let cruise = (target_distance / CRUISE_DISTANCE).clamp(0.0, 1.0);
-        let tolerance =
-            HEADING_TOLERANCE + (CRUISE_TOLERANCE - HEADING_TOLERANCE) * cruise;
-
-        select_boosters(error, tolerance, acceleration_length, &mut self.thrust_phase)
+        select_boosters(error, correction, &mut self.thrust_phase)
     }
 }
 
-/// Predictive avoidance: sample points along the coasting trajectory; the
-/// margin grows with speed so fast approaches react earlier.
+/// Summed predictive avoidance over all asteroid particles at every
+/// lookahead sample. Each contact contributes a repulsion away from the
+/// obstacle plus the tangent pointing to the target side, weighted by
+/// squared strength so near contacts dominate. Returns the summed vector
+/// and the strongest single strength (used to slow down and cap the blend).
 fn avoidance_vector(
     world: &World,
     center: [f64; 2],
     velocity: [f64; 2],
+    target_direction: [f64; 2],
     ship_radius: f64,
 ) -> ([f64; 2], f64) {
-    let speed = norm(velocity);
+    let speed = norm(velocity).max(MIN_LOOKAHEAD_SPEED);
     let mut avoidance = [0.0; 2];
     let mut max_strength = 0.0_f64;
 
     for s in 1..=LOOKAHEAD_SAMPLES {
         let frac = s as f64 / LOOKAHEAD_SAMPLES as f64;
+        let horizon = LOOKAHEAD_STEPS * frac;
         let predicted = [
-            center[0] + velocity[0] * LOOKAHEAD_STEPS * frac,
-            center[1] + velocity[1] * LOOKAHEAD_STEPS * frac,
+            center[0] + velocity[0] * horizon,
+            center[1] + velocity[1] * horizon,
         ];
 
         for particle in particles(world) {
@@ -142,17 +168,35 @@ fn avoidance_vector(
             let radius = ship_radius
                 + f64::from(particle.diameter)
                 + AVOIDANCE_MARGIN
-                + speed * 3.0 * frac;
+                + speed * AVOIDANCE_SPEED_FACTOR * frac;
 
             if distance < radius {
-                let t = distance / radius;
-                let strength = (1.0 - t) * (1.0 - t);
-                let weight = strength * (1.0 - frac * 0.5);
-                if distance > 1e-6 {
-                    avoidance[0] -= offset[0] / distance * weight;
-                    avoidance[1] -= offset[1] / distance * weight;
+                let strength = 1.0 - distance / radius;
+                if strength > max_strength {
+                    max_strength = strength;
                 }
-                max_strength = max_strength.max(strength);
+                let away = if distance > 1e-6 {
+                    [-offset[0] / distance, -offset[1] / distance]
+                } else if norm(target_direction) > f64::EPSILON {
+                    [-target_direction[0], -target_direction[1]]
+                } else {
+                    [1.0, 0.0]
+                };
+                let tangent_a = [-away[1], away[0]];
+                let tangent_b = [away[1], -away[0]];
+                let dot_a = tangent_a[0] * target_direction[0]
+                    + tangent_a[1] * target_direction[1];
+                let dot_b = tangent_b[0] * target_direction[0]
+                    + tangent_b[1] * target_direction[1];
+                let tangent = if dot_a >= dot_b {
+                    tangent_a
+                } else {
+                    tangent_b
+                };
+                let weight = strength * strength * (1.0 - frac * 0.4);
+
+                avoidance[0] += (away[0] + tangent[0] * AVOIDANCE_TANGENT) * weight;
+                avoidance[1] += (away[1] + tangent[1] * AVOIDANCE_TANGENT) * weight;
             }
         }
     }
@@ -160,16 +204,26 @@ fn avoidance_vector(
     (avoidance, max_strength)
 }
 
-/// Blend the target direction with the avoidance repulsion, then normalize.
 fn guidance_vector(
     target_direction: [f64; 2],
     avoidance: [f64; 2],
     max_strength: f64,
 ) -> [f64; 2] {
-    let blend = max_strength.min(0.8);
+    let avoidance_length = norm(avoidance);
+    let avoidance_direction = if avoidance_length > f64::EPSILON {
+        [
+            avoidance[0] / avoidance_length,
+            avoidance[1] / avoidance_length,
+        ]
+    } else {
+        [0.0; 2]
+    };
+    let blend = max_strength.min(AVOIDANCE_BLEND_CAP);
     let mut guide = [
-        target_direction[0] * (1.0 - blend) + avoidance[0],
-        target_direction[1] * (1.0 - blend) + avoidance[1],
+        target_direction[0] * (1.0 - blend)
+            + avoidance_direction[0] * blend,
+        target_direction[1] * (1.0 - blend)
+            + avoidance_direction[1] * blend,
     ];
     let guide_length = norm(guide);
     if guide_length > f64::EPSILON {
@@ -177,6 +231,37 @@ fn guidance_vector(
         guide[1] /= guide_length;
     }
     guide
+}
+
+fn steering_command(
+    velocity: [f64; 2],
+    desired_velocity: [f64; 2],
+    guide: [f64; 2],
+    desired_speed: f64,
+) -> ([f64; 2], f64) {
+    let speed = norm(velocity);
+    if speed > f64::EPSILON && speed > desired_speed + SPEED_TOLERANCE {
+        return (
+            [-velocity[0] / speed, -velocity[1] / speed],
+            speed - desired_speed,
+        );
+    }
+
+    let velocity_error = [
+        desired_velocity[0] - velocity[0],
+        desired_velocity[1] - velocity[1],
+    ];
+    let correction = norm(velocity_error);
+    let steering = if correction > f64::EPSILON {
+        [
+            velocity_error[0] / correction,
+            velocity_error[1] / correction,
+        ]
+    } else {
+        guide
+    };
+
+    (steering, correction)
 }
 
 /// Optimal open tour (no return leg) when the star count is small enough for
@@ -197,20 +282,17 @@ pub(super) fn shortest_route(
     simulated_annealing_route(start, stars)
 }
 
-/// Heading error beyond tolerance fires a single booster (turn while still
-/// thrusting); when aligned and acceleration is needed, both boosters fire.
 fn select_boosters(
     error: f64,
-    tolerance: f64,
-    acceleration_length: f64,
+    thrust: f64,
     thrust_phase: &mut bool,
 ) -> [bool; 2] {
-    if error > tolerance {
+    if error > HEADING_TOLERANCE {
         [true, false]
-    } else if error < -tolerance {
+    } else if error < -HEADING_TOLERANCE {
         [false, true]
-    } else if acceleration_length > THRUST_EPSILON {
-        if acceleration_length > BOOSTER_ACCEL {
+    } else if thrust > THRUST_EPSILON {
+        if thrust > BOOSTER_ACCEL {
             [true, true]
         } else {
             // Duty-cycle small corrections so the ship can hold a slow
@@ -413,18 +495,27 @@ fn delta(from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
     ]
 }
 
-/// Cruise at `MAX_SPEED`, brake early enough to arrive on the target, slow down
-/// while turning, crawl when boxed in.
 fn desired_speed(
     target_distance: f64,
+    ship_radius: f64,
     max_strength: f64,
     guide_heading: f64,
     heading: f64,
 ) -> f64 {
-    let clearance = 1.0 - max_strength.min(1.0);
-    let brake_speed = (2.0 * BRAKE_ACCEL * target_distance).sqrt().max(MIN_SPEED);
+    let braking_distance = (target_distance - ship_radius).max(0.0);
+    let brake_speed = (2.0 * BRAKE_ACCEL * braking_distance).sqrt();
     let turn_error = wrap_angle(guide_heading - heading).abs() / PI;
-    MAX_SPEED.min(brake_speed) * clearance * (1.0 - 0.7 * turn_error)
+    let clearance = 1.0 - max_strength.min(1.0);
+    let obstacle_factor = clearance.max(0.1);
+    let cruise_speed =
+        MAX_SPEED * obstacle_factor * (1.0 - 0.5 * turn_error);
+
+    // Preserve a small crawl for target contact and obstacle recovery, but
+    // never let it override the cruise, heading, or obstacle restrictions.
+    let approach_speed = (MIN_APPROACH_SPEED * clearance * (1.0 - turn_error))
+        .max(MIN_APPROACH_SPEED * 0.25);
+
+    cruise_speed.min(brake_speed.max(approach_speed))
 }
 
 fn norm(vector: [f64; 2]) -> f64 {

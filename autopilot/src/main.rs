@@ -91,19 +91,12 @@ fn load_selection() -> Result<(Vec<Autopilot>, Vec<TestCase>, u32)> {
         Autopilot::Gpt,
         Autopilot::Gemini,
     ];
-    let available_cases = ["01", "02", "03", "04", "05"];
 
     for name in selection.pilots.keys() {
         if !available_pilots.iter().any(|pilot| {
             name == &format!("pilot_{}_{}", pilot.id(), pilot.name())
         }) {
             return Err(format!("unknown pilot selection: {name}").into());
-        }
-    }
-
-    for id in selection.test_cases.keys() {
-        if !available_cases.contains(&id.as_str()) {
-            return Err(format!("unknown test case selection: {id}").into());
         }
     }
 
@@ -118,16 +111,18 @@ fn load_selection() -> Result<(Vec<Autopilot>, Vec<TestCase>, u32)> {
         })
         .collect();
 
-    let cases = available_cases
+    let cases = selection
+        .test_cases
         .into_iter()
-        .filter(|id| {
-            selection.test_cases.get(*id).copied().unwrap_or(false)
-        })
-        .map(|id| -> Result<TestCase> {
+        .filter(|(_, enabled)| *enabled)
+        .map(|(id, _)| -> Result<TestCase> {
             let path = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("test_case")
                 .join(format!("{id}.yml"));
-            Ok(serde_yaml::from_str(&fs::read_to_string(path)?)?)
+            let source = fs::read_to_string(&path).map_err(|error| {
+                format!("cannot read test case {}: {error}", path.display())
+            })?;
+            Ok(serde_yaml::from_str(&source)?)
         })
         .collect::<Result<Vec<_>>>()?;
 

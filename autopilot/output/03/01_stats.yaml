@@ -2,24 +2,24 @@ autopilot_id: '01'
 autopilot: naive
 test_id: '03'
 test_case: wrap_around
-max_steps: 2000
-steps: 2000
-aborted_steps: 92
-success: false
-end_condition: step_limit
+max_steps: 4000
+steps: 1209
+aborted_steps: 114
+success: true
+end_condition: all_stars_lighted
 stars_total: 2
-stars_lighted: 1
+stars_lighted: 2
 targets:
 - - 0.95
   - 0.05
 - - 0.05
   - 0.05
 planned_distance: 0.5924428908967299
-path_length: 2.177672430851198
+path_length: 2.0388813937785732
 asteroid_contact_steps: 0
-fuel_used: 1952
-victory_duration: null
+fuel_used: 1126
+victory_duration: 1207
 final_center:
-- 0.3288275897502901
-- 0.7510818918546042
-elapsed_ms: 1271.570792
+- 0.022862649522721774
+- 0.054947264740864435
+elapsed_ms: 1498.22875

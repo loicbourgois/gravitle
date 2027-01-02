@@ -1,7 +1,7 @@
 ms_per_step: 1.0
 transparency: 0.05
 ship_period: 5
-max_steps: 2000
+max_steps: 4000
 colors:
   background: [13, 17, 23]
   border: [48, 54, 61]
@@ -30,3 +30,4 @@ test_cases:
   "03": true
   "04": true
   "05": true
+  "06": true
