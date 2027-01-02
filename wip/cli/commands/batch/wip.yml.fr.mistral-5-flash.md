@@ -1,6 +1,6 @@
 # Reasoning
 
-No concrete contradictions were found. Apparent conflicts are explicitly reconciled: batch logs omit terminal timestamps, `🔄` is dry-run-only with two intentional meanings, and `ignore` controls command skipping. The ordering, logging, and change-detection rules do not unambiguously impose incompatible behavior.
+No concrete mutually incompatible requirements are confirmed. Apparent overlaps are governed by explicit exceptions or can be interpreted consistently.
 
 # Executive summary
 

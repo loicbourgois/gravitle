@@ -1,0 +1,26 @@
+models:
+  - openrouter/mistral/mistralai/mistral-5-flash/high
+  - openrouter/mistral/mistralai/mistral-large-4-0/high
+ignore:
+  refactor: true
+  flag: true
+references:
+  # Base
+  - file://./../../../../gravitle/specifications/autopilot/README.md
+  # Requested
+  - file://./../../../../gravitle/autopilot/src/autopilot.rs
+  - file://./../../../../gravitle/autopilot/src/controller.rs
+  - file://./../../../../gravitle/autopilot/src/ship.rs
+  - file://./../../../../gravitle/autopilot/src/evaluate.rs
+  - file://./../../../../gravitle/front/starlight/engine/src/world.rs
+specifications:
+  - file://./../../../../gravitle/specifications/autopilot/pilot_04_mistral.md
+implementation:
+  - file://./../../../../gravitle/autopilot/src/main.rs
+  - file://./../../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs
+  - file://./../../../../gravitle/autopilot/src/pilot_04_mistral/memory.md
+logs:
+  - file://./../../../../gravitle/autopilot/lint.log
+  - file://./../../../../gravitle/autopilot/output/report.yml
+rules:
+  - focus on pilot_04

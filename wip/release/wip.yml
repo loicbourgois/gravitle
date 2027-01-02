@@ -1,0 +1,26 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  # - openrouter/mistral/mistralai/mistral-5-flash/high
+ignore:
+  refactor: true
+references:
+  - file://./../../../gravitle/cli/src/commands/batch/mod.rs
+  - file://./../../../gravitle/cli/src/commands/batch/task.rs
+  - file://./../../../gravitle/cli/src/commands/batch/response.rs
+  - file://./../../../gravitle/cli/src/main.rs
+  - file://./../../../gravitle/scripts/format.sh
+  - file://./../../../gravitle/scripts/lint_all.sh
+  - file://./../../../gravitle/scripts/build_starlight.sh
+  - file://./../../../gravitle/scripts/test.sh
+  - file://./../../../gravitle/scripts/bench.sh
+  - file://./../../../gravitle/scripts/build_mining.sh
+  - file://./../../../gravitle/scripts/generate.sh
+  - file://./../../../gravitle/scripts/predeploy.sh
+  - file://./../../../gravitle/scripts/front.sh
+  - file://./../../../gravitle/scripts/front_deployed.sh
+specifications:
+  - file://./../../../gravitle/specifications/release/README.md
+implementation:
+  - file://./../../../gravitle/scripts/release.sh
+rules:
+  - release.sh is the implementation. it will not be supplied as a reference or specification 

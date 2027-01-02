@@ -1,11 +1,14 @@
 # Reasoning
 
-The supplied flag implementation matches the specifications: `.fp.md` and `.fr.<model_short>.md` outputs, parallel model calls, and 👀 for `REVIEW`. Shared logging provides UTC timestamps, per-run log replacement, and anonymized absolute paths.
+The supplied flag command matches the specifications. No TODOs are present in the supplied flag files.
 
 # Executive summary
 
-- No changes required.
-- No TODOs found in the supplied flag implementation.
+- Inputs resolve relative to the WIP file.
+- Outputs use `.fp.md` and `.fr.<model_short>.md`.
+- Model calls run in parallel.
+- `REVIEW` responses display 👀.
+- Command logs reset each run, include UTC timestamps, and anonymize absolute paths.
 
 # Updates
 

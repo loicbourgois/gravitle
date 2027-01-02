@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied requirements are compatible. Explicit exceptions for batch timestamps, ignored commands, log-file changes, and `-a` do not create contradictions.
+The supplied specifications contain no confirmed contradictions. Explicit exceptions for batch terminal timestamps and the `-a` limit bypass qualify the general rules.
 
 # Executive summary
 
-No concrete inconsistencies found.
+No inconsistencies found.
 
 # Updates
 

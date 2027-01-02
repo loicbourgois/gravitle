@@ -1,0 +1,25 @@
+autopilot_id: '04'
+autopilot: mistral
+test_id: '02'
+test_case: turning
+max_steps: 2000
+steps: 2000
+aborted_steps: 87
+success: false
+end_condition: step_limit
+stars_total: 2
+stars_lighted: 1
+targets:
+- - 0.75
+  - 0.75
+- - 0.25
+  - 0.75
+planned_distance: 1.0590169925978803
+path_length: 7.612359794270285
+asteroid_contact_steps: 0
+fuel_used: 2357
+victory_duration: null
+final_center:
+- 0.0001232345898944942
+- 0.21133679250876106
+elapsed_ms: 1296.711375

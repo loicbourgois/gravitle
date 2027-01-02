@@ -1,10 +1,10 @@
 # Reasoning
 
-Reviewed the `g code` specification and applicable shared command requirements. No concrete, mutually incompatible requirements were found.
+The supplied specifications contain no concrete contradictory requirements for `g code`.
 
 # Executive summary
 
-No confirmed inconsistencies.
+No inconsistencies found.
 
 # Updates
 

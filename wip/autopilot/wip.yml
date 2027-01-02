@@ -1,0 +1,71 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+  # - openrouter/mistral/mistralai/mistral-5-flash/high
+  # - openrouter/google-vertex/google/gemini-helium/high
+ignore:
+  refactor: true
+references:
+  - file://./../../../gravitle/front/starlight/engine/src/world.rs
+  - file://./../../../gravitle/front/starlight/engine/src/particle.rs
+  - file://./../../../gravitle/front/starlight/engine/src/math.rs
+  - file://./../../../gravitle/front/starlight/ship.js
+  - file://./../../../gravitle/generate/blueprint/__init__.py
+  - file://./../../../gravitle/blueprint/ship.txt
+  # 
+specifications:
+  - file://./../../../gravitle/specifications/autopilot/README.md
+  - file://./../../../gravitle/specifications/autopilot/test_case_01.md
+  - file://./../../../gravitle/specifications/autopilot/test_case_02.md
+  - file://./../../../gravitle/specifications/autopilot/test_case_03.md
+  - file://./../../../gravitle/specifications/autopilot/test_case_04.md
+  - file://./../../../gravitle/specifications/autopilot/test_case_05.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_01_naive.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_02_pid.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_03_advanced.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_04_mistral.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_05_gpt.md
+  - file://./../../../gravitle/specifications/autopilot/pilot_06_gemini.md
+implementation:
+  - file://./../../../gravitle/autopilot/evaluate.sh
+  - file://./../../../gravitle/autopilot/src/main.rs
+  - file://./../../../gravitle/autopilot/src/config.yml
+  - file://./../../../gravitle/autopilot/lint.sh
+  - file://./../../../gravitle/autopilot/Cargo.toml
+  - file://./../../../gravitle/autopilot/src/controller.rs
+  - file://./../../../gravitle/autopilot/src/pilot_worker.rs
+  - file://./../../../gravitle/autopilot/src/ship.rs
+  - file://./../../../gravitle/autopilot/src/stats.rs
+  - file://./../../../gravitle/autopilot/src/world_adapter.rs
+  - file://./../../../gravitle/autopilot/src/testcase.rs
+  - file://./../../../gravitle/autopilot/src/autopilot.rs
+  - file://./../../../gravitle/autopilot/src/png.rs
+  - file://./../../../gravitle/autopilot/src/report/mod.rs
+  - file://./../../../gravitle/autopilot/src/report/template.md
+  - file://./../../../gravitle/autopilot/src/maths.rs
+  - file://./../../../gravitle/autopilot/src/evaluate.rs
+  - file://./../../../gravitle/autopilot/src/pilot_01_naive/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_02_pid/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_03_advanced/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_05_gpt/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_06_gemini/mod.rs
+
+  - file://./../../../gravitle/autopilot/test_case/01.yml
+  - file://./../../../gravitle/autopilot/test_case/02.yml
+  - file://./../../../gravitle/autopilot/test_case/03.yml
+  - file://./../../../gravitle/autopilot/test_case/04.yml
+  - file://./../../../gravitle/autopilot/test_case/05.yml
+
+  - file://./../../../gravitle/wip/autopilot/pilot_03_advanced/wip.yml
+  - file://./../../../gravitle/wip/autopilot/pilot_04_mistral/wip.yml
+  - file://./../../../gravitle/wip/autopilot/pilot_05_gpt/wip.yml
+  - file://./../../../gravitle/wip/autopilot/pilot_06_gemini/wip.yml
+
+logs:
+  - file://./../../../gravitle/autopilot/lint.log
+  # - file://./../../../gravitle/autopilot/output/report.md
+  - file://./../../../gravitle/autopilot/output/report.yml
+documentation:
+  - file://./../../../gravitle/autopilot/README.md
+rules:
+  - n/a

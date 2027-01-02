@@ -1,0 +1,25 @@
+models:
+  - openrouter/openai/openai/gpt-6.1-sol/high
+ignore:
+  refactor: true
+  flag: true
+references:
+  # Base
+  - file://./../../../../gravitle/specifications/autopilot/README.md
+  # Requested
+  - file://./../../../../gravitle/autopilot/src/autopilot.rs
+  - file://./../../../../gravitle/autopilot/src/controller.rs
+  - file://./../../../../gravitle/autopilot/src/ship.rs
+  - file://./../../../../gravitle/autopilot/src/evaluate.rs
+  - file://./../../../../gravitle/front/starlight/engine/src/world.rs
+specifications:
+  - file://./../../../../gravitle/specifications/autopilot/pilot_05_gpt.md
+implementation:
+  - file://./../../../../gravitle/autopilot/src/main.rs
+  - file://./../../../../gravitle/autopilot/src/pilot_05_gpt/mod.rs
+  - file://./../../../../gravitle/autopilot/src/pilot_05_gpt/memory.md
+logs:
+  - file://./../../../../gravitle/autopilot/lint.log
+  - file://./../../../../gravitle/autopilot/output/report.yml
+rules:
+  - focus on pilot_05_gpt

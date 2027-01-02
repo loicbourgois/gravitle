@@ -1,6 +1,6 @@
 # Reasoning
 
-No concrete contradictions were identified. Parsed status values and terminal emoji indicators concern different outputs; the batch timestamp exception is explicit.
+Status parsing and terminal emoji rendering concern different interfaces. The batch timestamp rule is an explicit exception. No concrete contradictory requirements were found.
 
 # Executive summary
 

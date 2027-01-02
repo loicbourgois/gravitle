@@ -1,4 +1,4 @@
-/* @ts-self-types="./engine-2026-12-31_13-53-18.d.ts" */
+/* @ts-self-types="./engine-2027-01-02_10-34-18.d.ts" */
 
 //#region exports
 
@@ -1258,7 +1258,7 @@ function __wbg_get_imports() {
     };
     return {
         __proto__: null,
-        "./engine-2026-12-31_13-53-18_bg.js": import0,
+        "./engine-2027-01-02_10-34-18_bg.js": import0,
     };
 }
 
@@ -1479,7 +1479,7 @@ async function __wbg_init(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('engine-2026-12-31_13-53-18_bg.wasm', import.meta.url);
+        module_or_path = new URL('engine-2027-01-02_10-34-18_bg.wasm', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

@@ -1,6 +1,6 @@
 # Reasoning
 
-No mutually incompatible requirements were identified. The terminal timestamp rule for `g batch` is an explicit exception to the general logging rule, not a contradiction.
+The supplied specifications are compatible. The `g batch` terminal-timestamp rule is an explicit exception to the general timestamp requirement, not a contradiction.
 
 # Executive summary
 

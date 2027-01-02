@@ -1,13 +1,13 @@
 # Reasoning
 
-The supplied implementation already:
-- Excludes `.logs` files from validation and freshness checks.
+The supplied status implementation matches the specifications:
+- Excludes `.logs` files from file validation and freshness checks.
 - Checks response freshness before assigning review status.
-- Parses the last nonempty status line and rejects emoji-prefixed statuses.
-- Hides OK entries unless `--verbose` is set.
-- Orders entries as OK, execution, review, then repair.
+- Rejects emoji-prefixed statuses.
+- Hides OK entries unless verbose.
+- Orders output as OK, exec, review, repair.
 
-No TODOs appear in the supplied code.
+No TODOs are present in the supplied code.
 
 # Executive summary
 

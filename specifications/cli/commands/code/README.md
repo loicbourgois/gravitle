@@ -46,3 +46,8 @@ we should use `code/prompt.md` as the prompt template
 
 ## Optimization
 requests should run in parrallel
+
+
+## handling md response
+if the response starts and ends with backticks, 
+we should parse the inner part, to properly extract the status

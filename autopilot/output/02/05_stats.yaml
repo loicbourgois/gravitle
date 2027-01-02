@@ -1,0 +1,25 @@
+autopilot_id: '05'
+autopilot: gpt
+test_id: '02'
+test_case: turning
+max_steps: 2000
+steps: 1307
+aborted_steps: 235
+success: true
+end_condition: all_stars_lighted
+stars_total: 2
+stars_lighted: 2
+targets:
+- - 0.25
+  - 0.75
+- - 0.75
+  - 0.75
+planned_distance: 1.0590169925978803
+path_length: 2.128648625332908
+asteroid_contact_steps: 0
+fuel_used: 1551
+victory_duration: 1230
+final_center:
+- 0.7416413982709248
+- 0.7797358632087708
+elapsed_ms: 1633.946042

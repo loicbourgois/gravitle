@@ -1,13 +1,12 @@
 # Reasoning
 
-`g cleanup` matches the specifications: it recursively discovers batch-compatible WIP files, reads configuration at runtime, and identifies obsolete responses from enabled commands and listed models. Dry runs only list candidates; real runs delete them. Existing logging provides UTC timestamps and anonymized paths.
+The supplied cleanup implementation matches the specifications: it recursively scans WIP files, loads runtime configuration, identifies obsolete responses using models and ignored commands, and supports dry-run and deletion modes. Logging already includes timestamps and anonymized paths.
 
-No TODOs are present in the supplied implementation.
+No cleanup TODOs were found.
 
 # Executive summary
 
-- No changes required for `g cleanup`.
-- Reference files remain unchanged.
+- No changes required.
 
 # Updates
 

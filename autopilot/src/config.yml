@@ -1,0 +1,32 @@
+ms_per_step: 1.0
+transparency: 0.05
+ship_period: 5
+max_steps: 2000
+colors:
+  background: [13, 17, 23]
+  border: [48, 54, 61]
+  ship: [88, 166, 255]
+  boost_left_on: [56, 139, 253]
+  boost_left_off: [165, 214, 255]
+  boost_right_on: [240, 136, 62]
+  boost_right_off: [255, 213, 177]
+  star: [227, 179, 65]
+  asteroid: [139, 148, 158]
+  start: [63, 185, 80]
+  star_ship: [188, 140, 255]
+  end_ship: [248, 81, 73]
+  higher_is_better: [63, 185, 80]
+  lower_is_better: [248, 81, 73]
+pilots:
+  pilot_01_naive: true
+  pilot_02_pid: true
+  pilot_03_advanced: true
+  pilot_04_mistral: true
+  pilot_05_gpt: true
+  pilot_06_gemini: true
+test_cases:
+  "01": true
+  "02": true
+  "03": true
+  "04": true
+  "05": true

@@ -1,10 +1,10 @@
 # Reasoning
 
-The supplied specifications contain no concrete contradictions. The `g batch` terminal timestamp rule is an explicit exception to the general logging format.
+The supplied specifications contain no concrete conflicts. The terminal timestamp rule for `g batch` is an explicit exception to the general logging rule, not a contradiction.
 
 # Executive summary
 
-No inconsistencies found.
+No confirmed inconsistencies.
 
 # Updates
 

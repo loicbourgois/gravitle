@@ -27,9 +27,6 @@ impl Task {
 
         let Some(updated) = updated else {
             let failed = self.error.is_some();
-            if self.kind == Kind::Repair {
-                self.command.clear();
-            }
             self.kind = Kind::Ok;
             self.mark = if failed { Mark::Error } else { Mark::Ok };
             self.repairs.clear();
@@ -39,7 +36,6 @@ impl Task {
         };
 
         self.kind = updated.kind;
-        self.command.clone_from(&updated.command);
 
         let failed = self.error.is_some();
 

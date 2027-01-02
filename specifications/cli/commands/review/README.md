@@ -52,3 +52,8 @@ We should parse against `lower(strip(remove_spaces(last_non_empty_line(response)
 - implementation: the actual code implementing the feature
 - logs: the observed output, helpful to validate behaviour
 - rules: specific rules for this task
+
+
+## handling md response
+if the response starts and ends with backticks, 
+we should parse the inner part, to properly extract the status

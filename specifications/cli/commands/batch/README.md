@@ -212,3 +212,8 @@ depending on the other inputs for the command
 
 ## Optimization
 All actions (up to batch_max) must run in parrallel.
+
+
+## handling md response
+if the response starts and ends with backticks, 
+we should parse the inner part, to properly extract the status

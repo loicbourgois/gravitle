@@ -1,0 +1,25 @@
+autopilot_id: '06'
+autopilot: gemini
+test_id: '05'
+test_case: collision_avoidance
+max_steps: 2000
+steps: 1616
+aborted_steps: 87
+success: true
+end_condition: all_stars_lighted
+stars_total: 2
+stars_lighted: 2
+targets:
+- - 0.3
+  - 0.3
+- - 0.3
+  - 0.6
+planned_distance: 0.5061552807990081
+path_length: 1.4062814054246577
+asteroid_contact_steps: 601
+fuel_used: 1717
+victory_duration: 1611
+final_center:
+- 0.29510327378908796
+- 0.6251060406366984
+elapsed_ms: 1189.56075
