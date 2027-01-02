@@ -1,7 +1,7 @@
-#[derive(Clone, serde::Deserialize)]
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[expect(
     clippy::field_scoped_visibility_modifiers,
-    reason = "Level data is shared with the parent and evaluation modules."
+    reason = "Level data is shared with evaluation and worker modules."
 )]
 pub(super) struct TestCase {
     pub(super) id: String,
@@ -12,7 +12,7 @@ pub(super) struct TestCase {
     pub(super) asteroids: Vec<Asteroid>,
 }
 
-#[derive(Clone, serde::Deserialize)]
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[expect(
     clippy::field_scoped_visibility_modifiers,
     reason = "Asteroid data is shared with navigation and rendering modules."

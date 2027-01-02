@@ -52,9 +52,9 @@ pub(super) fn particles(world: &World) -> &[Particle] {
     }
 }
 
-impl World {
-    pub(super) fn set_particle_pp(&mut self, index: u32, x: f32, y: f32) {
-        self.set_particle_pp_x(index, x);
-        self.set_particle_pp_y(index, y);
-    }
-}
+// impl World {
+//     pub(super) fn set_particle_pp(&mut self, index: u32, x: f32, y: f32) {
+//         self.set_particle_pp_x(index, x);
+//         self.set_particle_pp_y(index, y);
+//     }
+// }

@@ -23,4 +23,4 @@ specifications:
 implementation:
   - file://./../../../gravitle/scripts/release.sh
 rules:
-  - n/a
+  - release.sh is the implementation. it will not be supplied as a reference or specification 

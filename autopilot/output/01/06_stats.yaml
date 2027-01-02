@@ -2,8 +2,9 @@ autopilot_id: '06'
 autopilot: gemini
 test_id: '01'
 test_case: straight_line
-max_steps: 20000
-steps: 272
+max_steps: 2000
+steps: 279
+aborted_steps: 9
 success: true
 end_condition: all_stars_lighted
 stars_total: 1
@@ -12,11 +13,11 @@ targets:
 - - 0.5
   - 0.75
 planned_distance: 0.4999999980131785
-path_length: 0.4721258516313014
+path_length: 0.47480633761459934
 asteroid_contact_steps: 0
-fuel_used: 543
-victory_duration: 271
+fuel_used: 539
+victory_duration: 275
 final_center:
-- 0.5009771684805551
-- 0.7221247315406801
-elapsed_ms: 42.09225
+- 0.5010014057159424
+- 0.7248051484425865
+elapsed_ms: 220.35250000000002

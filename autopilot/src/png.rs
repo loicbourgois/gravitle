@@ -30,6 +30,16 @@ pub(super) struct Colors {
     pub(super) start: [u8; 3],
     pub(super) star_ship: [u8; 3],
     pub(super) end_ship: [u8; 3],
+    higher_is_better: [u8; 3],
+    lower_is_better: [u8; 3],
+}
+
+pub(super) fn report_metric_color(index: usize, colors: &Colors) -> [u8; 3] {
+    if index == 5 {
+        colors.higher_is_better
+    } else {
+        colors.lower_is_better
+    }
 }
 
 pub(super) enum ImageTrace<'trace> {
@@ -96,7 +106,7 @@ fn draw_report_panel(
                     &mut panel,
                     [401, y + offset],
                     [400 + length, y + offset],
-                    color,
+                    report_metric_color(index, colors),
                 );
             }
         }
@@ -217,9 +227,9 @@ pub(super) fn report_ratios(stats: &Stats, results: &[Stats]) -> [f64; 6] {
                 0.0
             }
         } else if highest > 0.0 {
-            (highest - value) / highest
+            value / highest
         } else {
-            1.0
+            0.0
         };
 
         ratio.clamp(0.0, 1.0)

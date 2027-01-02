@@ -1,13 +1,13 @@
 # Reasoning
 
-The supplied batch implementation already handles runtime configuration, priority ordering, parallel execution, timestamp-based freshness, ignored commands, dry-run verbosity, and live status refreshes. Batch terminal output omits timestamps; its file log includes them.
+The supplied implementation already covers runtime configuration, priority ordering, batch limits, parallel execution, full-view refreshes, log timestamp exclusion, and fenced-response status parsing.
 
-No TODOs or required batch changes were identified in the supplied files.
+No TODOs or clear specification violations were identified in the supplied files.
 
 # Executive summary
 
-- No implementation changes required.
-- No tests added.
+- No implementation changes needed.
+- No tests added or run.
 
 # Updates
 

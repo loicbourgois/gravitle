@@ -6,8 +6,7 @@ models:
   - openrouter/openai/openai/gpt-6.1-sol/high
   - openrouter/mistral/mistralai/mistral-5-flash/high
   # - openrouter/mistral/deepseek/deepseek-v4.1-flash-1017/high
-references:
-  - file://./../../../../../gravitle/wip/cli/transverse/dev_commands/wip.yml
+references: []
 specifications:
   - file://./../../../../../gravitle/specifications/cli/commands/batch/README.md
   - file://./../../../../../gravitle/specifications/cli/commands/README.md

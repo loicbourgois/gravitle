@@ -1,6 +1,8 @@
 # Reasoning
 
-The supplied review command loads implementation files and rules, writes the specified prompt and response filenames, and logs execution. No TODO markers or confirmed specification mismatches were found in the supplied code.
+The supplied implementation supports `g code review <path>`, loads implementation files and task rules, and writes the specified prompt and model-response filenames. Command logging provides UTC timestamps, path anonymization, and replacement on each run.
+
+No TODOs or confirmed specification mismatches were found in the supplied files.
 
 # Executive summary
 

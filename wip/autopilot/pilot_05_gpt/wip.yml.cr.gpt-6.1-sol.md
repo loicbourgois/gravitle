@@ -1,11 +1,13 @@
 # Reasoning
 
-The supplied pilot #05 already uses advanced navigation: beam-search planning with exact Starlight physics rollouts, frequent replanning, and multi-start 2-opt routing. Pilot-specific logic remains isolated. No TODOs or concrete specification violations were found in the provided scope.
+Pilot #05 already uses advanced navigation: multi-start routing with 2-opt refinement, exact-Starlight beam-search rollouts, and velocity-, rotation-, and obstacle-aware guidance. Its constructor performs no preplanning.
+
+No TODOs appear in the supplied implementation. The reported slower completion time alone does not establish a specification violation.
 
 # Executive summary
 
-- No specification-driven changes needed.
-- No tests added.
+- No necessary changes identified for pilot #05.
+- No reference files changed or tests added.
 
 # Updates
 

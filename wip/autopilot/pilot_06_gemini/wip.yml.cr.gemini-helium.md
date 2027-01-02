@@ -1,24 +1,21 @@
 # Reasoning
 
-Reviewed `pilot_06_gemini` (`mod.rs` and `memory.md`) against `file://./../../../../gravitle/specifications/autopilot/pilot_06_gemini.md`, `file://./../../../../gravitle/specifications/autopilot/README.md`, `file://./../../../../gravitle/front/starlight/engine/src/world.rs`, and `file://./../../../../gravitle/autopilot/lint.log`:
+Reviewed `pilot_06_gemini` against `world.rs`, the autopilot specifications, `lint.log`, and `report.yml`:
 
-- **Specs & independence**: Uses only shared pure math (`torus_delta`, `torus_distance`); route planning, pathfinding, kinematics, avoidance, guidance, and attitude control are isolated inside `pilot_06_gemini`. No TODOs remain.
-- **Route planning**: `held_karp_route` (`n <= 12`) solves the exact open-path TSP on torus distances; `two_opt_route` (`n > 12`) computes nearest-neighbor + symmetric 2-opt open-path improvements.
-- **Kinematics**: `Kinematics::from_world` uses Verlet `p - pp` velocity (matching `world.rs`), exact rigid-body CoM, inertia, angular velocity, booster torque `alpha`, and bang-bang flip time `t_flip = 2 * sqrt(PI / turn_alpha)`. Thrust direction uses `-particle.direction` with link-geometry fallback pointing booster-to-neighbor before step 1.
-- **Pathfinding & waypoints**: `ObstacleMap` builds a 64×64 torus clearance grid from live asteroid particles; `astar` checks stale heap entries, aligns `PartialEq` with `Ord`, and breaks `f`-ties toward larger `g`; `segment_point_clearance` evaluates all 9 periodic torus offsets for exact geodesic segment-to-point distance; `update_waypoints` tracks `plan_origin` for drift detection on the initial leg and short-circuits clear lookahead segments.
-- **Avoidance & guidance**: `avoidance_vector` checks CPA within `speed / a_max + t_flip`, scales retrograde weight by feasible lateral displacement after `0.5 * t_flip`, and suppresses avoidance only when the final star is strictly closer, reached earlier (`0 < star_t_cpa < t_cpa`), and within `final_guidance`'s `hit_radius`. `final_guidance` uses PN gain `N = 2.5` with overshoot fallback when `a_perp_mag >= a_max`, and bounds terminal-dash perpendicular thrust using `angle.abs().max((angle + kin.omega * t_cpa).abs()).min(PI * 0.5)`. `cruise_guidance` uses full `kin.t_flip` for the corner braking buffer.
-- **Attitude control**: `attitude_command` tracks the asymmetric bang-bang braking curve and gates off-axis thrust on closing within the braking curve (`e * kin.omega > 0 && |omega| <= omega_des_mag`) or tight angular-rate error within `omega_deadband * 0.75`.
-- **Lint**: `lint.log` shows a clean check with zero warnings or errors.
-
-No defects or spec violations found; no code changes required.
+- **Specifications & isolation**: `pilot_06_gemini` only shares pure torus math (`torus_delta`, `torus_distance`), performs no startup preplanning (`Controller::new` only initializes empty state), has no TODOs, and keeps all route planning, obstacle avoidance, and guidance logic local.
+- **Physics & kinematics (`Kinematics::from_world`)**: Uses `p - pp` (matching Verlet `dp` plus responses in `world.rs`), torus-safe center and `r_centered` around `ship[0]`, `-particle.direction * 0.0001` thrust with a link-sum fallback matching `world.rs::update_01` for step 0, and consistent CCW sign conventions across `omega`, `alpha`, and `e`.
+- **Route planning (`shortest_route`)**: Exact Held-Karp open TSP for `n <= 12` (valid backtracking via `parent` sentinel `usize::MAX`) and nearest-neighbor + symmetric-distance 2-opt for `n > 12`.
+- **Pathfinding (`ObstacleMap`)**: 64x64 torus A* uses an admissible Euclidean torus heuristic, skips stale heap entries, aligns `PartialEq`/`Ord` with `g`-tie-breaking, and checks all 9 periodic torus offsets in `segment_point_clearance`.
+- **Guidance & avoidance**: `avoidance_vector` uses matching final-star hit radius (`ship_radius * 0.6 + 0.005`), gates the bypass on `star_t_cpa > 0.0 && star_t_cpa < t_cpa` and `star_dist + ship_radius * 0.5 < obs_dist - radius`, and scales retrograde weight by lateral clearance feasibility. `final_guidance` uses PN gain `2.5` with overshoot braking fallback and bounds terminal-dash perpendicular push over `[0, t_cpa]`. `attitude_command` aligns fast-thrust gating with `align_deadband` and closing angular velocity (`e * kin.omega > 0.0 && kin.omega.abs() <= omega_des_mag`). `cruise_guidance` buffers braking with full `kin.t_flip`.
+- **Verification**: `lint.log` is clean (zero warnings/errors). `report.yml` shows test case `01` passing with `success: true`, `steps: 272` (tied fastest), `aborted_steps: 0`, `asteroid_contact_steps: 0`, `fuel_used: 543`, `path_length: 0.4721`.
 
 
 # Executive summary
 
-- `pilot_06_gemini` conforms to all specifications and autopilot independence rules.
-- Route planning, kinematics, torus A*, string pulling, avoidance, terminal/cruise guidance, and attitude control are mathematically consistent with `world.rs`.
-- `lint.log` is clean and no TODOs remain.
-- No updates required.
+- No bugs, TODOs, lint warnings, or spec violations remain in `pilot_06_gemini`.
+- Physics modeling, route planning, torus A*, avoidance, and guidance match `world.rs` and the autopilot specifications.
+- Evaluation in `report.yml` completes test `01` in 272 steps (tied fastest) with 0 aborted steps and 0 asteroid contacts.
+- No updates needed.
 
 
 # Updates

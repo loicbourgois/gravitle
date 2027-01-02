@@ -10,6 +10,7 @@ pub(super) struct Stats {
     pub(super) test_case: String,
     pub(super) max_steps: u32,
     pub(super) steps: u32,
+    pub(super) aborted_steps: u32,
     pub(super) success: bool,
     pub(super) end_condition: &'static str,
     pub(super) stars_total: usize,

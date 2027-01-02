@@ -30,3 +30,24 @@ commands:
 log_lines_in_file:
   docker_moonlighter_watch: 100
   docker_front: 100
+
+spinner:
+  - "⢹"
+  - "⣸"
+  - "⣴"
+  - "⣦"
+  - "⣇"
+  - "⡏"
+  - "⠟"
+  - "⠻"
+repair: "🛠️"
+missing_context: "⚠️"
+review: "👀"
+execute: "🔄"
+refresh: "🔄"
+missing_response: "❔"
+new_input: "🆕"
+input_is_older: "✔️"
+response_ok: "☑️"
+ok: "✅"
+error: "❌"

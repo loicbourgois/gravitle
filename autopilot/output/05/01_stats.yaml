@@ -2,23 +2,24 @@ autopilot_id: '01'
 autopilot: naive
 test_id: '05'
 test_case: collision_avoidance
-max_steps: 20000
-steps: 4872
-success: true
-end_condition: all_stars_lighted
+max_steps: 2000
+steps: 2000
+aborted_steps: 92
+success: false
+end_condition: step_limit
 stars_total: 2
-stars_lighted: 2
+stars_lighted: 1
 targets:
 - - 0.3
   - 0.3
 - - 0.3
   - 0.6
 planned_distance: 0.5061552807990081
-path_length: 4.961757335764204
-asteroid_contact_steps: 1673
-fuel_used: 5172
-victory_duration: 4871
+path_length: 1.623725835353769
+asteroid_contact_steps: 201
+fuel_used: 1957
+victory_duration: null
 final_center:
-- 0.3436621805032094
-- 0.5979808171590169
-elapsed_ms: 60.142583
+- 0.48621890544891355
+- 0.6511493484179177
+elapsed_ms: 1282.596916

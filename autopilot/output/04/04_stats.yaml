@@ -2,12 +2,13 @@ autopilot_id: '04'
 autopilot: mistral
 test_id: '04'
 test_case: path_optimization
-max_steps: 20000
-steps: 3516
-success: true
-end_condition: all_stars_lighted
+max_steps: 2000
+steps: 2000
+aborted_steps: 85
+success: false
+end_condition: step_limit
 stars_total: 4
-stars_lighted: 4
+stars_lighted: 1
 targets:
 - - 0.3
   - 0.3
@@ -17,12 +18,12 @@ targets:
   - 0.5
 - - 0.55
   - 0.5
-planned_distance: 0.5760725626824167
-path_length: 7.27039336618861
+planned_distance: 0.5760725626824166
+path_length: 1.3970429401964208
 asteroid_contact_steps: 0
-fuel_used: 3556
-victory_duration: 3515
+fuel_used: 2092
+victory_duration: null
 final_center:
-- 0.5863108833630881
-- 0.476828138033549
-elapsed_ms: 48.259792000000004
+- 0.3883853117624919
+- 0.21115481257438662
+elapsed_ms: 1261.3535419999998

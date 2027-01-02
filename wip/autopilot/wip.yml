@@ -27,10 +27,12 @@ specifications:
   - file://./../../../gravitle/specifications/autopilot/pilot_06_gemini.md
 implementation:
   - file://./../../../gravitle/autopilot/evaluate.sh
+  - file://./../../../gravitle/autopilot/src/main.rs
+  - file://./../../../gravitle/autopilot/src/config.yml
   - file://./../../../gravitle/autopilot/lint.sh
   - file://./../../../gravitle/autopilot/Cargo.toml
-  - file://./../../../gravitle/autopilot/src/main.rs
   - file://./../../../gravitle/autopilot/src/controller.rs
+  - file://./../../../gravitle/autopilot/src/pilot_worker.rs
   - file://./../../../gravitle/autopilot/src/ship.rs
   - file://./../../../gravitle/autopilot/src/stats.rs
   - file://./../../../gravitle/autopilot/src/world_adapter.rs
@@ -39,25 +41,31 @@ implementation:
   - file://./../../../gravitle/autopilot/src/png.rs
   - file://./../../../gravitle/autopilot/src/report/mod.rs
   - file://./../../../gravitle/autopilot/src/report/template.md
-  - file://./../../../gravitle/autopilot/src/config.yml
   - file://./../../../gravitle/autopilot/src/maths.rs
   - file://./../../../gravitle/autopilot/src/evaluate.rs
   - file://./../../../gravitle/autopilot/src/pilot_01_naive/mod.rs
   - file://./../../../gravitle/autopilot/src/pilot_02_pid/mod.rs
   - file://./../../../gravitle/autopilot/src/pilot_03_advanced/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_05_gpt/mod.rs
+  - file://./../../../gravitle/autopilot/src/pilot_06_gemini/mod.rs
+
   - file://./../../../gravitle/autopilot/test_case/01.yml
   - file://./../../../gravitle/autopilot/test_case/02.yml
   - file://./../../../gravitle/autopilot/test_case/03.yml
   - file://./../../../gravitle/autopilot/test_case/04.yml
   - file://./../../../gravitle/autopilot/test_case/05.yml
 
+  - file://./../../../gravitle/wip/autopilot/pilot_03_advanced/wip.yml
   - file://./../../../gravitle/wip/autopilot/pilot_04_mistral/wip.yml
   - file://./../../../gravitle/wip/autopilot/pilot_05_gpt/wip.yml
   - file://./../../../gravitle/wip/autopilot/pilot_06_gemini/wip.yml
-  - file://./../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs
-  - file://./../../../gravitle/autopilot/src/pilot_05_gpt/mod.rs
-  - file://./../../../gravitle/autopilot/src/pilot_06_gemini/mod.rs
+
 logs:
   - file://./../../../gravitle/autopilot/lint.log
+  # - file://./../../../gravitle/autopilot/output/report.md
+  - file://./../../../gravitle/autopilot/output/report.yml
+documentation:
+  - file://./../../../gravitle/autopilot/README.md
 rules:
   - n/a

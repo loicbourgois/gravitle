@@ -1,6 +1,6 @@
 # Reasoning
 
-The supplied specifications contain no mutually incompatible requirements. The batch terminal-timestamp rule is an explicit exception to the general logging rule.
+The supplied specifications contain no concrete contradictory requirements. The terminal timestamp rule explicitly exempts `g batch`; command-specific differences concern distinct commands.
 
 # Executive summary
 

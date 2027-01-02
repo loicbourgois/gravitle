@@ -1,12 +1,15 @@
 # Reasoning
-`g cleanup` already separates deletion from planning and isolates WIP discovery, command validation, and model-route parsing. Further extraction would add indirection without removing meaningful duplication.
+
+`g cleanup` already separates planning, validation, file discovery, and deletion. Completing the plan before deleting files is explicit, and shared helpers are appropriately scoped. Further extraction would add indirection without a clear maintainability benefit.
 
 # Executive summary
-- No changes to behavior, interfaces, or implementation.
-- No refactoring TODOs found in the supplied files.
-- Verification: static review only; code was not run.
+
+- No justified cleanup changes identified.
+- No refactoring TODOs appear in the supplied files.
+- Reviewed the supplied source only; did not run code.
 
 # Updates
+
 None.
 
 # Status

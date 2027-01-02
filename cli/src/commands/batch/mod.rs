@@ -82,15 +82,12 @@ struct Symbols {
     error: String,
 }
 
-static SYMBOLS: std::sync::LazyLock<Symbols> = std::sync::LazyLock::new(|| {
-    serde_yaml::from_str(include_str!("config.yml"))
-        .expect("embedded batch symbol configuration must be valid")
-});
-
 #[derive(Deserialize)]
 struct Config {
     batch_max: usize,
     commands: Vec<CommandConfig>,
+    #[serde(flatten)]
+    symbols: Symbols,
 }
 
 #[derive(Deserialize)]
@@ -124,19 +121,19 @@ enum Mark {
 }
 
 impl Mark {
-    fn symbol(self, frame: usize) -> String {
+    fn symbol(self, frame: usize, symbols: &Symbols) -> String {
         let symbol: &str = match self {
-            Self::Working => &SYMBOLS.spinner[frame % SYMBOLS.spinner.len()],
-            Self::Repair => &SYMBOLS.repair,
-            Self::MissingContext => &SYMBOLS.missing_context,
-            Self::Review => &SYMBOLS.review,
-            Self::Execute => &SYMBOLS.execute,
-            Self::Refresh => &SYMBOLS.refresh,
-            Self::NewInput => &SYMBOLS.new_input,
-            Self::InputIsOlder => &SYMBOLS.input_is_older,
-            Self::ResponseOk => &SYMBOLS.response_ok,
-            Self::Ok => &SYMBOLS.ok,
-            Self::Error => &SYMBOLS.error,
+            Self::Working => &symbols.spinner[frame % symbols.spinner.len()],
+            Self::Repair => &symbols.repair,
+            Self::MissingContext => &symbols.missing_context,
+            Self::Review => &symbols.review,
+            Self::Execute => &symbols.execute,
+            Self::Refresh => &symbols.refresh,
+            Self::NewInput => &symbols.new_input,
+            Self::InputIsOlder => &symbols.input_is_older,
+            Self::ResponseOk => &symbols.response_ok,
+            Self::Ok => &symbols.ok,
+            Self::Error => &symbols.error,
         };
 
         // iTerm needs extra padding after some emojis.
@@ -155,6 +152,8 @@ impl Mark {
 }
 
 fn response_mark(contents: &str) -> Option<Mark> {
+    let contents = logging::unwrap_response_fences(contents);
+
     let status = contents
         .lines()
         .rev()
@@ -174,18 +173,32 @@ fn response_mark(contents: &str) -> Option<Mark> {
 }
 
 fn responses_mark(responses: &[Response]) -> Mark {
-    let has_mark = |mark| responses.iter().any(|response| response.mark == mark);
+    if responses
+        .iter()
+        .any(|response| matches!(response.mark, Mark::Execute | Mark::Refresh))
+    {
+        return Mark::Execute;
+    }
 
-    if has_mark(Mark::Execute) || has_mark(Mark::Refresh) {
-        Mark::Execute
-    } else if has_mark(Mark::Error) {
-        Mark::Error
-    } else if has_mark(Mark::MissingContext) {
-        Mark::MissingContext
-    } else if has_mark(Mark::Review) {
-        Mark::Review
-    } else {
+    for mark in [
+        Mark::Error,
+        Mark::MissingContext,
+        Mark::Review,
+        Mark::Working,
+    ] {
+        if responses.iter().any(|response| response.mark == mark) {
+            return mark;
+        }
+    }
+
+    if !responses.is_empty()
+        && responses
+            .iter()
+            .all(|response| response.mark == Mark::ResponseOk)
+    {
         Mark::Ok
+    } else {
+        Mark::Error
     }
 }
 
@@ -316,7 +329,7 @@ impl Dashboard {
 pub fn run(dry_run: bool, verbose: u8, reverse: bool, all: bool) -> ExitCode {
     let report_error = |message: &str| {
         let message = logging::normalize_message_paths(message);
-        eprintln!("{} {message}", Mark::Error.symbol(0));
+        eprintln!("❌ {message}");
     };
 
     let mut log = match logging::open_command_log_file("batch") {
@@ -413,7 +426,7 @@ fn execute_batch(
     };
 
     if dry_run {
-        let output = render(&tasks, &home, 0, verbose, true);
+        let output = render(&tasks, &home, 0, verbose, true, &config.symbols);
 
         if !output.is_empty() {
             write_log(log, &output)?;
@@ -436,7 +449,7 @@ fn execute_actions(
 ) -> Result<bool> {
     let mut dashboard = Dashboard::new(false);
     let mut frame = 0;
-    let initial = render(tasks, home, frame, verbose, false);
+    let initial = render(tasks, home, frame, verbose, false, &config.symbols);
 
     if !initial.is_empty() {
         write_log(log, &initial)?;
@@ -485,6 +498,7 @@ fn execute_actions(
                 frame,
                 verbose,
                 false,
+                &config.symbols,
             );
 
             if !output.is_empty() {
@@ -493,7 +507,7 @@ fn execute_actions(
         }
 
         let finished = running.is_empty();
-        let output = render(tasks, home, frame, verbose, false);
+        let output = render(tasks, home, frame, verbose, false, &config.symbols);
 
         if finished && !output.is_empty() {
             write_log(log, &output)?;
@@ -505,7 +519,7 @@ fn execute_actions(
             break;
         }
 
-        frame = (frame + 1) % SYMBOLS.spinner.len();
+        frame = (frame + 1) % config.symbols.spinner.len();
         thread::sleep(Duration::from_millis(100));
     }
 
@@ -892,7 +906,14 @@ fn fingerprint(path: &Path) -> Option<(SystemTime, u64)> {
     Some((metadata.modified().ok()?, metadata.len()))
 }
 
-fn render(tasks: &[Task], home: &Path, frame: usize, verbose: u8, dry_run: bool) -> String {
+fn render(
+    tasks: &[Task],
+    home: &Path,
+    frame: usize,
+    verbose: u8,
+    dry_run: bool,
+    symbols: &Symbols,
+) -> String {
     let mut lines = Vec::new();
     let display = |path: &Path| logging::normalize_paths(&path.display().to_string(), home);
 
@@ -903,16 +924,18 @@ fn render(tasks: &[Task], home: &Path, frame: usize, verbose: u8, dry_run: bool)
 
         let executing = task.kind == Kind::Execute && task.mark == Mark::Working;
         let symbol = |mark: Mark| {
-            if !dry_run && matches!(mark, Mark::Execute | Mark::Refresh) {
+            if dry_run && mark == Mark::Working {
+                Mark::Execute.symbol(frame, symbols)
+            } else if !dry_run && matches!(mark, Mark::Execute | Mark::Refresh) {
                 if executing {
-                    Mark::Working.symbol(frame)
+                    Mark::Working.symbol(frame, symbols)
                 } else if mark == Mark::Execute {
-                    SYMBOLS.missing_response.clone()
+                    symbols.missing_response.clone()
                 } else {
-                    Mark::NewInput.symbol(frame)
+                    Mark::NewInput.symbol(frame, symbols)
                 }
             } else {
-                mark.symbol(frame)
+                mark.symbol(frame, symbols)
             }
         };
 
@@ -954,7 +977,7 @@ fn render(tasks: &[Task], home: &Path, frame: usize, verbose: u8, dry_run: bool)
 
         for response in &task.responses {
             let response_symbol = if dry_run && response.mark == Mark::Execute {
-                SYMBOLS.missing_response.clone()
+                symbols.missing_response.clone()
             } else {
                 symbol(response.mark)
             };

@@ -63,41 +63,36 @@ pub(crate) fn format_invocation(dry_run: bool) -> String {
 
 fn plan() -> Result<BTreeSet<PathBuf>> {
     let project = crate::project_directory().ok_or("HOME is not set")?;
-    let mut config: Config =
+    let config: Config =
         serde_yaml::from_str(&fs::read_to_string(project.join("cli/src/config.yml"))?)?;
-
-    config
-        .commands
-        .retain(|definition| matches!(definition.command.as_str(), "flag" | "code" | "refactor"));
 
     let mut wips = Vec::new();
     collect_wip_files(&project.join("wip"), &mut wips)?;
     wips.sort();
 
+    let mut expected = BTreeSet::new();
     let mut obsolete = BTreeSet::new();
 
-    // Finish planning before listing any candidates.
+    // Finish planning before listing or deleting any candidates.
     for path in wips {
-        obsolete.extend(obsolete_responses(&path, &config)?);
+        let (responses, candidates) = plan_wip_responses(&path, &config)?;
+        expected.extend(responses);
+        obsolete.extend(candidates);
     }
+
+    obsolete.retain(|path| !expected.contains(path));
 
     Ok(obsolete)
 }
 
-fn obsolete_responses(path: &Path, config: &Config) -> Result<Vec<PathBuf>> {
+fn plan_wip_responses(path: &Path, config: &Config) -> Result<(BTreeSet<PathBuf>, Vec<PathBuf>)> {
     let document = super::load_wip_document(path)?;
     let enabled = enabled_commands(&document, config)?;
 
     let models = if enabled.is_empty() {
         Vec::new()
     } else {
-        let models = super::strings(&document, "models", true)?;
-
-        if models.is_empty() {
-            return Err("models must contain at least one model".into());
-        }
-
-        models
+        super::strings(&document, "models", true)?
     };
 
     let mut expected = BTreeSet::new();
@@ -136,13 +131,23 @@ fn obsolete_responses(path: &Path, config: &Config) -> Result<Vec<PathBuf>> {
         }
     }
 
+    let candidates = find_response_candidates(path, &prefixes)?;
+
+    Ok((expected, candidates))
+}
+
+fn find_response_candidates(
+    path: &Path,
+    prefixes: &[std::ffi::OsString],
+) -> io::Result<Vec<PathBuf>> {
     let base = path.parent().unwrap_or_else(|| Path::new("."));
-    let mut obsolete = Vec::new();
+    let mut candidates = Vec::new();
 
     for entry in fs::read_dir(base)? {
         let entry = entry?;
+        let kind = entry.file_type()?;
 
-        if !entry.file_type()?.is_file() {
+        if !kind.is_file() && !kind.is_symlink() {
             continue;
         }
 
@@ -154,14 +159,12 @@ fn obsolete_responses(path: &Path, config: &Config) -> Result<Vec<PathBuf>> {
                 .is_some_and(|model| !model.is_empty())
         });
 
-        let candidate = entry.path();
-
-        if is_response && !expected.contains(&candidate) {
-            obsolete.push(candidate);
+        if is_response {
+            candidates.push(entry.path());
         }
     }
 
-    Ok(obsolete)
+    Ok(candidates)
 }
 
 fn enabled_commands<'config>(
@@ -177,6 +180,10 @@ fn enabled_commands<'config>(
     let mut enabled = BTreeSet::new();
 
     for definition in &config.commands {
+        if !matches!(definition.command.as_str(), "flag" | "code" | "refactor") {
+            continue;
+        }
+
         match ignored.and_then(|ignored| ignored.get(&definition.command)) {
             None | Some(serde_json::Value::Bool(false)) => {
                 enabled.insert(definition.command.as_str());

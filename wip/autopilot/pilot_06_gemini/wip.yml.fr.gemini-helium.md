@@ -1,18 +1,16 @@
 # Reasoning
 
-Checked `file://./../../../../gravitle/specifications/autopilot/pilot_06_gemini.md` against `file://./../../../../gravitle/specifications/autopilot/README.md`, `file://./../../../../gravitle/autopilot/src/autopilot.rs`, `file://./../../../../gravitle/autopilot/src/controller.rs`, `file://./../../../../gravitle/autopilot/src/ship.rs`, `file://./../../../../gravitle/autopilot/src/evaluate.rs`, and `file://./../../../../gravitle/front/starlight/engine/src/world.rs`.
+Reviewed `pilot_06_gemini.md` against `README.md` and the supplied Rust references (`autopilot.rs`, `controller.rs`, `ship.rs`, `evaluate.rs`, `world.rs`), focusing on `pilot_06`.
 
-No concrete contradictions or mutually incompatible requirements were found among the supplied specifications and references:
-- `autopilot.rs` and `controller.rs` register `pilot_06_gemini` as id `"06"` / name `"gemini"`, matching `README.md` and `pilot_06_gemini.md`.
-- `controller.rs` provides the exact same inputs to all custom-engine pilots (`Mistral`, `Gpt`, `Gemini`) in both `plan_route(start, stars)` and `command(world, blueprint, target, asteroids, ship_radius)`, matching the fairness requirement in `README.md`.
-- `evaluate.rs` and `world.rs` match `README.md` on stop conditions (`max_steps` or all stars lighted), fuel/booster activation semantics, runtime ship loading from `blueprint/ship.txt`, output naming, and starlight ship snapshots.
-- `pilot_06_gemini.md` specifies high-level navigation goals and a freeform `memory.md` notes file, which do not conflict with `README.md` or the supplied Rust interfaces.
-
-(Note: `pilot_06_gemini` implementation code and `memory.md` were not supplied; this assessment covers only the supplied specifications and references.)
+- Identity and isolation match: `Autopilot::Gemini` maps to id `"06"` / name `"gemini"`, and `Controller` routes it exclusively to `pilot_06_gemini` (`new`, `reset`, `shortest_route`, `command`).
+- Fair comparison matches across custom engines: `Mistral`, `Gpt`, and `Gemini` receive identical arguments in both `plan_route(start, stars)` and `command(world, blueprint, target, asteroids, ship_radius)`.
+- Startup/step constraints have no confirmed conflict in supplied code: `PilotWorker::new(autopilot, budget)` receives neither `world` nor `case`, so it cannot preplan from level data before the step loop. Note that `pilot_worker.rs` is not included, so we cannot verify whether `plan_route` is charged inside the first step's `ms_per_step` budget.
+- Evaluation outputs, end conditions, starlight snapshot recording, and blueprint loading in `evaluate.rs` and `ship.rs` match `README.md` and `world.rs`.
+- `pilot_06_gemini.md`'s objective (advanced navigation, fast completion) and `memory.md` allowance do not conflict with `README.md` or the supplied code.
 
 # Executive summary
 
-None.
+No concrete inconsistencies were found for `pilot_06` across the supplied specifications and references.
 
 # Updates
 

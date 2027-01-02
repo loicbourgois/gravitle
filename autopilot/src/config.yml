@@ -1,5 +1,7 @@
+ms_per_step: 1.0
 transparency: 0.05
 ship_period: 5
+max_steps: 2000
 colors:
   background: [13, 17, 23]
   border: [48, 54, 61]
@@ -13,3 +15,18 @@ colors:
   start: [63, 185, 80]
   star_ship: [188, 140, 255]
   end_ship: [248, 81, 73]
+  higher_is_better: [63, 185, 80]
+  lower_is_better: [248, 81, 73]
+pilots:
+  pilot_01_naive: true
+  pilot_02_pid: true
+  pilot_03_advanced: true
+  pilot_04_mistral: true
+  pilot_05_gpt: true
+  pilot_06_gemini: true
+test_cases:
+  "01": true
+  "02": true
+  "03": true
+  "04": true
+  "05": true

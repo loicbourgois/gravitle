@@ -1,6 +1,6 @@
 # Reasoning
 
-No concrete contradictory or mutually incompatible requirements were found in the supplied specifications. Apparent differences are explicitly scoped exceptions or apply to different components.
+No concrete contradictions were found. Apparent differences are scoped to separate commands or components, or are explicitly stated as exceptions. The empty references section does not itself establish an inconsistency.
 
 # Executive summary
 

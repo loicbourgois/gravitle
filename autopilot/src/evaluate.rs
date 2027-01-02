@@ -1,16 +1,18 @@
 use super::maths::torus_distance;
+use super::pilot_worker::PilotWorker;
+use super::png::Colors;
 use super::{
-    Autopilot, BoosterSnapshot, Controller, ImageTrace, Kind, Particle, Result,
+    Autopilot, BoosterSnapshot, ImageTrace, Kind, Particle, Result,
     SHIP_PARTICLE_DIAMETER, ShipBlueprint, ShipSnapshot, Stats, TestCase, World,
     load_ship, make_world, particles, save_png, ship_snapshot, ship_state,
 };
 use std::fs;
 use std::path::Path;
-use std::time::Instant;
-use super::png::Colors;
+use std::time::{Duration, Instant};
 
 #[derive(serde::Deserialize)]
 struct Config {
+    ms_per_step: f64,
     transparency: f64,
     ship_period: usize,
     colors: Colors,
@@ -38,6 +40,16 @@ pub(super) fn evaluate(
     let config: Config =
         serde_yaml::from_str(&fs::read_to_string(config_path)?)?;
 
+    let budget = Duration::try_from_secs_f64(config.ms_per_step / 1000.0)
+        .map_err(|error| {
+            format!(
+                "ms_per_step must be finite, positive, and representable: {error}"
+            )
+        })?;
+    if budget.is_zero() {
+        return Err("ms_per_step must represent a positive duration".into());
+    }
+
     if !config.transparency.is_finite()
         || !(0.0..=1.0).contains(&config.transparency)
     {
@@ -50,18 +62,16 @@ pub(super) fn evaluate(
 
     let blueprint = load_ship()?;
     let mut world = make_world(&case, &blueprint);
-    let mut controller = Controller::new(autopilot);
-    let initial_center = ship_state(&world, &blueprint).center;
-    let (planned_distance, route) =
-        controller.plan_route(initial_center, &case.stars);
+    let mut controller = PilotWorker::new(autopilot, budget);
     let trace = simulate(
         &mut world,
         &blueprint,
         &mut controller,
         &case,
-        &route,
         max_steps,
-    );
+    )?;
+    let (planned_distance, route) =
+        controller.plan().cloned().unwrap_or_default();
 
     let stars_end = blueprint.parts.len() + case.stars.len();
     let stars_lighted = particles(&world)[blueprint.parts.len()..stars_end]
@@ -76,6 +86,7 @@ pub(super) fn evaluate(
         test_case: case.name.clone(),
         max_steps,
         steps: world.step,
+        aborted_steps: controller.aborted_steps(),
         success,
         end_condition: if success {
             "all_stars_lighted"
@@ -146,18 +157,16 @@ fn booster_snapshot(
 fn simulate(
     world: &mut World,
     blueprint: &ShipBlueprint,
-    controller: &mut Controller,
+    controller: &mut PilotWorker,
     case: &TestCase,
-    route: &[usize],
     max_steps: u32,
-) -> SimulationTrace {
+) -> Result<SimulationTrace> {
     let ship_radius = blueprint
         .parts
         .iter()
         .map(|&(x, y, _)| x.hypot(y) + SHIP_PARTICLE_DIAMETER * 0.5)
         .fold(0.0_f64, f64::max);
     let stars_end = blueprint.parts.len() + case.stars.len();
-    let mut previous_target = None;
     let mut recorded_stars = vec![false; case.stars.len()];
     let initial = particles(world);
     let mut trace = SimulationTrace {
@@ -171,37 +180,22 @@ fn simulate(
     };
 
     for _ in 0..max_steps {
-        let target = {
-            let snapshot = particles(world);
-            route.iter().copied().find(|&index| {
-                snapshot[blueprint.parts.len() + index].kind
-                    == Kind::Unlighted
-            })
-        };
-        let Some(target) = target else {
+        if particles(world)[blueprint.parts.len()..stars_end]
+            .iter()
+            .all(|particle| particle.kind == Kind::Lighted)
+        {
             break;
-        };
-
-        if previous_target != Some(target) {
-            controller.reset();
-            previous_target = Some(target);
         }
 
         let state = ship_state(world, blueprint);
-        let command = controller.command(
-            world,
-            blueprint,
-            case.stars[target],
-            &case.asteroids,
-            ship_radius,
-        );
+        let command = controller.command(world, case, ship_radius)?;
 
-        for index in 0..2 {
+        for (index, activated) in command.into_iter().enumerate() {
             world.set_particle_activated(
                 blueprint.boosters[index],
-                u32::from(command[index]),
+                u32::from(activated),
             );
-            trace.fuel_used += u64::from(command[index]);
+            trace.fuel_used += u64::from(activated);
         }
 
         world.run_step();
@@ -233,5 +227,5 @@ fn simulate(
         }
     }
 
-    trace
+    Ok(trace)
 }

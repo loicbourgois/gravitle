@@ -1,10 +1,10 @@
 # Reasoning
 
-Reviewed `g cleanup` against the supplied batch references and shared command requirements. No concrete contradictory requirements were found.
+Cleanup’s model- and ignore-based deletion rules and dry-run behavior do not concretely contradict the supplied references. No cleanup implementation was supplied for comparison.
 
 # Executive summary
 
-None.
+No confirmed inconsistencies.
 
 # Updates
 

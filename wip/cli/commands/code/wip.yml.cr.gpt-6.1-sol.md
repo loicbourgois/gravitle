@@ -1,17 +1,12 @@
 # Reasoning
 
-The supplied `g code` implementation matches the specifications:
-- Uses `code/prompt.md` and the required output filenames.
-- Runs model requests in parallel.
-- Parses the last nonempty response line using the specified normalization; unrecognized statuses become errors.
-- Displays the required status symbols.
-- Replaces the command log each run, timestamps messages in UTC, and anonymizes absolute paths.
+The supplied `g code` implementation matches the specifications: required prompt template and output filenames, parallel requests, normalized last-line status parsing, enclosing-backtick handling, and timestamped, anonymized command logs replaced on each run.
 
-No TODOs are present in the supplied implementation.
+No TODOs appear in the supplied code.
 
 # Executive summary
 
-- No changes required for `g code`.
+- No changes needed.
 
 # Updates
 

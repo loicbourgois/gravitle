@@ -39,6 +39,10 @@ same principles as the png
 - one row per config
 - each pilot on a column
 
+1 final yml report: high level stats only
+
+1 final tsv report: high level stats only
+
 naming: output/{test_id}/{autopilot_id}_{kind}.{extension}
 eg: output/01/01_booster.png
 eg: output/01/01_ship_simple.png
@@ -50,16 +54,16 @@ we should aim for a darkmode first config
 
 final log should print the full path as `~/...`
 
-for bar graphs, we should show the good portion in color, and bad as empty
-that way, more is always better
-- stars: 2/5 == 40% colored / 60% empty
-- steps: 1000 vs 10000 == 10% empty, 90% colored / 100% empty
+for bar graphs, we should distinguish between higher is better and lower is better
+- higher is better: green bar
+- lower is better: red bar
 
-for bar graphs, we want ratio comparison
-best is not always 100%
-eg, 
-  2 vs 4 vs 10, with lowere == better
-  -> 2 = 80% , 4 = 60% , 10 = 0%
+we want proportianal size between pilots
+for a given test_case, we want to compare all pilots easily
+
+
+### report.md
+Should list down percentage of steps that have been aborted due to the ms_per_step limit
 
 
 ## End condition
@@ -127,3 +131,36 @@ meaning each time a ship first collides with each star.
 
 make sure models in charge of custom engines have access to the same information 
 we want a fair comparison
+
+
+## Constraints
+
+
+### Startup
+No preplanning is allowed before startup
+
+Compute is only done on each step
+
+We allow multi step compute, for long term tasks
+
+This must fit in the N ms allowed for each step
+
+
+### Step
+Each pilot has max N ms for each step
+
+This is enforced by the evaluator, not by each pilot
+
+If the pilot does not return before the N ms, we abort for this step, and continue to the next step
+
+pilot are independent
+
+
+## Progress
+`evaluate` should show progress
+
+we want to know where we are at in terms of test_case / pilots done.
+
+
+## Config
+we want to configure which cases and pilots are to be run

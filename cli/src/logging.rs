@@ -24,15 +24,43 @@ pub(crate) enum ResponseStatus {
     Ok,
 }
 
+pub(crate) fn unwrap_response_fences(response: &str) -> &str {
+    let mut contents = response.trim();
+
+    loop {
+        let opening = contents.bytes().take_while(|byte| *byte == b'`').count();
+        let closing = contents
+            .bytes()
+            .rev()
+            .take_while(|byte| *byte == b'`')
+            .count();
+
+        if opening == 0 || closing == 0 || opening + closing > contents.len() {
+            break;
+        }
+
+        contents = contents[opening..contents.len() - closing].trim();
+
+        if let Some((language, body)) = contents.split_once('\n') {
+            if matches!(language.trim(), "md" | "markdown") {
+                contents = body.trim();
+            }
+        }
+    }
+
+    contents
+}
+
 impl ResponseStatus {
     pub(crate) fn parse(response: &str) -> Self {
-        let status = response
+        let status = unwrap_response_fences(response)
             .lines()
             .rev()
             .find(|line| !line.trim().is_empty())
             .unwrap_or_default()
-            .replace(' ', "")
-            .trim()
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect::<String>()
             .to_lowercase();
 
         match status.as_str() {

@@ -1,25 +1,27 @@
+````md
 # Reasoning
-Reviewed pilot_04 against `file://./../../../../gravitle/specifications/autopilot/pilot_04_mistral.md` and the shared rules in `file://./../../../../gravitle/specifications/autopilot/README.md`, using the read-only references (`controller.rs`, `evaluate.rs`, `ship.rs`, `world.rs`) for signature and contract checks.
 
-Checks performed on `file://./../../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs`:
+Reviewed pilot_04_mistral against the specifications:
 
-- **Spec conformance ("advanced navigation, as fast as possible")**: the pilot implements simulated-annealing TSP over torus-wrapped distances (`shortest_route`, deterministic LCG seed `SA_SEED`), multi-point predictive obstacle avoidance along the velocity-projected path, adaptive cruise speed scaled by obstacle clearance and target distance, and a heading-error bang-bang booster controller with an acceleration-based steering fallback. This qualifies as advanced navigation and is isolated entirely in the pilot_04 module.
-- **Secret-sauce isolation**: `shortest_route` is pilot-local (not shared), satisfying "shortest_path_around_obstacle can not be shared". Only shared infrastructure (`ship_state`, `particles`, `World`, `ShipBlueprint`) is used, same as `controller.rs` grants to all world-aware pilots, so the comparison stays fair.
-- **Signature conformance with `controller.rs`**: `Controller::new()`, `reset()`, `command(&mut self, world, blueprint, target, asteroids, ship_radius) -> [bool; 2]`, and `shortest_route(start, stars) -> (f64, Vec<usize>)` all match the call sites exactly.
-- **No TODOs / stubs**: no `TODO`, `FIXME`, `unimplemented!`, `todo!`, or `unreachable!` in `mod.rs`; `memory.md` is populated with the design notes as the spec requires ("freeform document to store your thoughts").
-- **No dead code / unused imports**: every constant (`MAX_SPEED`, `LOOKAHEAD_STEPS`, `HEADING_TOLERANCE`, `THRUST_EPSILON`, `AVOIDANCE_MARGIN`, `SA_*`) and every import (`Asteroid`, `Kind`, `ShipBlueprint`, `World`, `particles`, `ship_state`, `PI`) is used; `_asteroids` is intentionally underscore-prefixed because avoidance reads asteroid particles directly from the world (more precise than cluster centers, and world access is granted to all model pilots by design). `lint.log` shows a clean clippy finish with no warnings, corroborating this.
-- **Robustness**: all divisions are guarded (`distance > 1e-6`, `target_distance > EPSILON`, `guide_length > EPSILON`, `acceleration_length > THRUST_EPSILON`); torus wrapping is applied via local `delta`/`wrap_coordinate`/`wrap_angle`, consistent with `ship_state`'s `atan2(x, y)` heading convention used for `desired_heading`; Metropolis acceptance uses correctly parenthesized `(-delta / temp).exp()`.
-- **Determinism / fairness**: fixed seed and fixed iteration count keep runs reproducible across the parallel evaluations in `main.rs`.
-
-No spec violation, no TODO, and no defect found in the pilot_04 files; per the "no unnecessary improvements" rule, no blind tuning (sign flips, tolerance changes, lookahead changes) was applied since the engine's torque sign conventions cannot be verified from the provided context and the current controller is internally consistent.
+- `specifications/autopilot/pilot_04_mistral.md` requires advanced navigation to complete tasks as fast as possible, with `memory.md` as a freeform design document. Both are satisfied: `memory.md` documents the design, and `mod.rs` implements exact open-tour TSP (Held–Karp ≤13 stars), simulated-annealing fallback with deterministic 2-opt polish, predictive speed-aware avoidance, braking-limited speed profiles, distance-aware heading tolerance, and duty-cycled fine corrections.
+- `specifications/autopilot/README.md` constraints checked:
+  - Secret sauce isolated to `pilot_04_mistral/mod.rs`; shared pure math (`torus_delta`, `torus_distance`) comes from `maths` — no cross-pilot sharing of route/obstacle logic.
+  - `shortest_path_around_obstacle` is pilot-local (`avoidance_vector`), not shared.
+  - Fair information access: `command` receives `world`, `blueprint`, `target`, `asteroids`, `ship_radius` — same surface as the other custom pilots (05/06).
+  - No preplanning before startup; all compute happens inside per-step `command` calls within the evaluator-enforced ms budget (logs show 0 aborted steps for pilot_04).
+  - `memory.md` is present and documents the reasoning.
+- No `TODO`/`FIXME` markers exist in the provided pilot_04 sources, and `lint.log` shows a clean build. The `_asteroids` parameter is intentionally unused because avoidance reads asteroid particles directly from the world (identical information), which is consistent with the other custom pilots.
 
 # Executive summary
-- pilot_04_mistral fully implements the spec: advanced navigation (SA route planning + predictive avoidance + adaptive speed + heading-error booster control) to finish as fast as possible.
-- Secret sauce is isolated in `pilot_04_mistral`; interfaces match `controller.rs`; no TODOs; no lint issues.
-- No changes required.
+- pilot_04 implementation matches all applicable specifications.
+- No TODOs remain in the pilot_04 code.
+- No code changes are required.
 
 # Updates
-No updates. `file://./../../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs` and `file://./../../../../gravitle/autopilot/src/pilot_04_mistral/memory.md` conform to the specifications as-is.
+
+No changes. `file://./../../../../gravitle/autopilot/src/pilot_04_mistral/mod.rs` and `file://./../../../../gravitle/autopilot/src/pilot_04_mistral/memory.md` already conform to `file://./../../../../gravitle/specifications/autopilot/pilot_04_mistral.md` and the shared autopilot constraints.
 
 # Status
+
 OK
+````
